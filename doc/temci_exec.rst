@@ -447,10 +447,23 @@ There also some exec run driver specific options:
 
 Number of runs
 ~~~~~~~~~~~~~~
-The number of runs per block is either fixed by the ``runs`` settings that apply or is between
-the applying ``min_runs`` and ``max_runs`` setting. In the latter case, the benchmarking of a program
-block is stopped early as soon as there is some significance in the benchmarking results compared to all
-other benchmarked programs.
+The number of runs per block is either fixed by the applicable ``runs`` setting
+or varies between ``min_runs`` and ``max_runs``. A block-level
+``run_config.runs`` value overrides the global and tag-based run counts,
+including ``min_runs`` and ``max_runs``. The progress display uses these
+effective per-block limits.
+
+With adaptive run counts, every block is benchmarked at least ``min_runs``
+times. Temci then uses the configured statistical tester to compare every pair
+of blocks on their shared measured properties. A comparison is *uncertain* if
+its p-value lies inside ``stats.uncertainty_range`` (0.05 to 0.15 by default),
+or if the test cannot produce a p-value. Blocks involved in an uncertain
+comparison are benchmarked again. Thus, "significance" here means that all
+applicable p-values have left the uncertainty range; it does not mean that the
+programs are fast or slow in absolute terms. Benchmarking stops when no
+uncertain comparisons remain or when ``max_runs`` is reached. A single block
+has no pairwise comparisons and therefore stops after its minimum number of
+runs unless ``runs`` fixes a different count.
 
 
 Runners
