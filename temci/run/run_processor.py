@@ -253,12 +253,13 @@ class RunProcessor:
 
             show_progress = Settings().has_log_level("info") and \
                             ("exec" != RunDriverRegistry.get_used() or "start_stop" not in ExecRunDriver.get_used())
-            discard_label = "Make the {} discarded benchmarks".format(self.discarded_runs)
+            discard_label = "Make the {} discarded benchmark{}".format(self.discarded_runs,
+                                                                       "" if self.discarded_runs == 1 else "s")
             label_min_runs = self.minimum_of_min_runs()
             label_max_runs = self.maximum_of_max_runs()
             fixed_label_runs = label_min_runs == label_max_runs
             if fixed_label_runs:
-                label = "Benchmark {} times".format(label_max_runs)
+                label = "Benchmark {} time{}".format(label_max_runs, "" if label_max_runs == 1 else "s")
             else:
                 label = "Benchmark {} to {} times".format(label_min_runs, label_max_runs)
             start_label = discard_label if self.discarded_runs > 0 else label
