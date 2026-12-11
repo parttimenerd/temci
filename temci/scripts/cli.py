@@ -507,7 +507,10 @@ def temci__version(**kwargs):
 
 format_options = CmdOption.from_non_plugin_settings("report/number")
 
-@cli.command(short_help=command_docs["format"])
+@cli.command(short_help=command_docs["format"],
+             # allow negative numbers as positional arguments (issue hunt):
+             # click would otherwise read "-5" as an option
+             context_settings={"ignore_unknown_options": True})
 @click.argument("number", type=float)
 @click.argument("abs_deviation", type=float, default=0)
 @cmd_option(common_options)

@@ -44,3 +44,10 @@ def test_no_duplicate_params_on_any_command():
             walk(sub, path + " " + name)
 
     walk(cli_module.cli, "cli")
+
+
+def test_format_accepts_negative_numbers():
+    """`temci format -5 2` must render a negative value instead of claiming an unknown option."""
+    from tests.utils import run_temci
+    res = run_temci("format -5 2")
+    assert res.out.strip().startswith("-5")
