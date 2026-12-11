@@ -424,7 +424,11 @@ def clean(**kwargs):
 
 @document_func(command_docs["clean"], common_options)
 def temci__clean(**kwargs):
-    shutil.rmtree(Settings()["tmp_dir"])
+    tmp_dir = Settings()["tmp_dir"]
+    if not os.path.exists(tmp_dir):
+        logging.info("Nothing to clean up ({} does not exist)".format(tmp_dir))
+        return
+    shutil.rmtree(tmp_dir)
 
 
 @cli.command(short_help=command_docs["version"])

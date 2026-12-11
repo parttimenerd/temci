@@ -21,6 +21,11 @@ def test_clean_command(tmp_path):
         assert not os.path.exists(tmp_dir)
 
 
+def test_clean_missing_tmp_dir_is_not_an_error(tmp_path):
+    result = run_temci("clean", settings={"tmp_dir": str(tmp_path / "nonexistent")})
+    assert result.ret_code == 0
+
+
 def test_completion_bash_command():
     result = run_temci("completion bash")
     file_name = result.out.strip().split("\n")[-1]
