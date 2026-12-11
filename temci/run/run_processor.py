@@ -112,6 +112,9 @@ class RunProcessor:
             tmp = self.min_runs
             self.min_runs = self.max_runs
             self.max_runs = tmp
+            for block in self.run_blocks:  # the per-block bounds must match the swapped semantics
+                if block.min_runs > block.max_runs:
+                    block.min_runs, block.max_runs = block.max_runs, block.min_runs
 
         self.shuffle = Settings()["run/shuffle"]  # type: bool
         """ Randomize the order in which the program blocks are benchmarked. """
