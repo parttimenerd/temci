@@ -182,3 +182,24 @@ def test_short_shell_direct_invocation():
     # 'short shell' benchmarks the shell driver once
     result = run_temci("short shell true")
     assert result.ret_code == 0
+
+
+def test_report_baseline_no_nan_issue155():
+    """
+    Issue #155: with a constant (zero deviation) property the baseline console
+    report used to print nan% for the relative mean / geometric-mean row.
+    """
+    result = run_temci("report in.yaml --console_baseline base", files={
+        "in.yaml": [
+            {"attributes": {"description": "const"},
+             "data": {"p": [3.0, 3.0, 3.0], "z": [0.0, 0.0]}},
+            {"attributes": {"description": "base"},
+             "data": {"p": [3.0, 3.0, 3.0], "z": [1.0, 1.0]}}
+        ]
+    })
+    assert result.ret_code == 0
+    assert "nan" not in result.out.lower()
+    assert "with baseline base" in result.out
+    assert "geometric mean of relative mean" in result.out
+    # the constant property p renders as exact percentage in the significant-digit style
+    assert "100.000%" in result.out

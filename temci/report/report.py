@@ -527,8 +527,19 @@ class HTMLReporter2(AbstractReporter):
             strs = (["tex"] if self.misc["gen_tex"] else []) + (["pdf"] if self.misc["gen_pdf"] else [])
             self._process_hist_cache(self._hist_async_misc_cache.values(), "Generate {}".format(join_strs(strs)))
 
+    def _format_stat_value(self, res, fmt: str) -> str:
+        """
+        Format a statistic with ``fmt``: string results pass through, nan values become
+        the placeholder instead of rendering as "nan"/"nan%" (issue #155).
+        """
+        if isinstance(res, str):
+            return res
+        if isinstance(res, float) and math.isnan(res):
+            return NAN_PLACEHOLDER
+        return fmt.format(res)
+
     def _format_float(self, val: float) -> str:
-        return self._float_format.format(val)
+        return self._format_stat_value(val, self._float_format)
 
     def _process_hist_cache(self, cache: t.Iterable[dict], title: str):
         pool = multiprocessing.Pool(4)
@@ -619,7 +630,7 @@ class HTMLReporter2(AbstractReporter):
                         <a href='http://ece.uprm.edu/~nayda/Courses/Icom6115F06/Papers/paper4.pdf?origin=publication_detail'>
                         lying</a>.</p>
                         <p>The geometric standard deviation is <b>%s</b></p>
-                    """ % self._percent_format.format(pair.first_rel_to_second_std())
+                    """ % self._format_stat_value(pair.first_rel_to_second_std(), self._percent_format)
                     rel_diff = fnumber(pair.first_rel_to_second(), rel_deviation=pair.first_rel_to_second_std() - 1, is_percent=True)
                     popover.trigger = "hover click"
                 else:
@@ -631,7 +642,8 @@ class HTMLReporter2(AbstractReporter):
                     \\end{{align}}
                     <p>The maximum standard deviation of both benchmarks relative to the mean of the right one is <b>{}</b>.</p>
                     """.format(property, property, pair.first.mean(), pair.second.mean(),
-                           self._percent_format.format(pair.max_std_dev() / pair.second.mean()))
+                           self._format_stat_value(pair.max_std_dev() / pair.second.mean(),
+                                                   self._percent_format))
                     rel_diff = FNumber(pair.first_rel_to_second(), rel_deviation=pair.max_std_dev() / pair.second.mean(), is_percent=True)
                 cell = _Cell(self, content=str(rel_diff), popover=popover, color_class_obj=pair, show_click_on_info=True)
                 cell.modal_id = self._short_summary_modal(pair)
@@ -824,9 +836,7 @@ class HTMLReporter2(AbstractReporter):
 
         def content_func(row_header: str, col_header: str, row: int, col: int):
             res = tested_per_prop[row]["func"](obj)
-            if isinstance(res, str):
-                return res
-            return tested_per_prop[row]["format"].format(res)
+            return self._format_stat_value(res, tested_per_prop[row]["format"])
 
         def header_popover_func(elem, index: int, is_header_row: bool):
             if not is_header_row and "popover" in tested_per_prop[index]:
@@ -954,9 +964,7 @@ class HTMLReporter2(AbstractReporter):
         def content_func(row_header: str, col_header: str, row: int, col: int):
             d = tested_per_prop[col]
             res = d["func"](obj.properties[row_header])
-            if isinstance(res, str):
-                return res
-            return d["format"].format(res)
+            return self._format_stat_value(res, d["format"])
 
         def header_color_obj(elem, index: int, is_header_row: bool):
             if not is_header_row:
@@ -1178,9 +1186,7 @@ class HTMLReporter2(AbstractReporter):
                 d = tested_per_prop[col]
                 obj = row_header
             res = d["func"](obj)
-            if isinstance(res, str):
-                return res
-            return d["format"].format(res)
+            return self._format_stat_value(res, d["format"])
 
         def header_color_obj(elem, index: int, is_header_row: bool):
             if objs_in_cols == is_header_row:

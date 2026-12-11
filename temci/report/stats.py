@@ -156,6 +156,11 @@ class StatMessage:
         :param kwargs: additional arguments for the constructor of this message type class
         """
         assert isinstance(value, Int()|Float())
+        if isinstance(value, float) and not math.isfinite(value):
+            # nan/inf values cannot say anything meaningful about the data quality:
+            # comparisons with nan are always False and would trigger bogus messages
+            # such as "The standard deviation per mean of p ( nan%) is too high" (#155)
+            return None
         if cls.check_value(value) or cls.overridden(value):
             return None
         ret = None
