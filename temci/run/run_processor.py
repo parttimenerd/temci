@@ -2,6 +2,8 @@ import copy
 import random
 import traceback
 
+import numpy as np
+
 from temci.build.build_processor import BuildProcessor
 from temci.build.builder import Builder, BuildError
 from temci.utils.curses import Screen
@@ -12,7 +14,7 @@ from temci.utils.mail import send_mail
 from temci.utils.typecheck import *
 from temci.run.run_worker_pool import RunWorkerPool, ParallelRunWorkerPool, AbstractRunWorkerPool
 from temci.run.run_driver import RunProgramBlock, BenchmarkingResultBlock, RunDriverRegistry, ExecRunDriver, \
-    is_perf_available, filter_runs, log_program_error
+    is_perf_available, filter_runs, log_program_error, BenchmarkingError
 import temci.run.run_driver_plugin
 from temci.report.rundata import RunDataStatsHelper, RunData
 from temci.utils.settings import Settings
@@ -133,8 +135,49 @@ class RunProcessor:
             return True
         if self.fixed_runs:
             return self.block_run_count >= self.maximum_of_max_runs()
+        if self._sem_targets_enabled():
+            # benchmark until the SEM targets are reached (bounded by max_runs)
+            if self.block_run_count >= self.maximum_of_min_runs() \
+                    and all(self._sem_target_reached(i) for i in range(len(self.run_blocks))):
+                return True
+            return self.block_run_count >= self.maximum_of_max_runs()
         return (len(self.stats_helper.get_program_ids_to_bench()) == 0 \
                or not self._can_run_next_block()) and self.maximum_of_min_runs() <= self.block_run_count
+
+    def _sem_targets_enabled(self) -> bool:
+        """ Do all benchmarked blocks have a standard error target (issue #9)? """
+        return len(self.run_blocks) > 0 and all(b.target_sem is not None for b in self.run_blocks)
+
+    def _sem_target_reached(self, i: int) -> bool:
+        """
+        Has the block with the passed index reached its standard-error-of-the-mean target?
+
+        :param i: index of the run program block
+        :raises BenchmarkingError: if the target property is not measured for the block
+        """
+        block = self.run_blocks[i]
+        if block.target_sem is None:
+            return False
+        run = self.stats_helper.runs[i]
+        if run is None or self.stats_helper.has_error(i):
+            return False
+        if self.block_run_count < block.min_runs:
+            return False
+        prop = block.target_property
+        if prop not in run.properties:
+            raise BenchmarkingError("Target property '{}' is not measured for program block no. {}. "
+                                    "Measured properties: {}. Adjust run/target_property "
+                                    "or the block's run_config.target_property.".format(
+                                        prop, i, list(run.properties)))
+        values = list(run[prop])
+        n = len(values)
+        if n == 0:
+            return False
+        if n < 2:
+            # matches SingleProperty.sem: a single observation has no standard error, treated as 0
+            return True
+        sem = float(np.std(values, ddof=1)) / math.sqrt(n)
+        return sem <= block.target_sem
 
     def minimum_of_min_runs(self) -> int:
         blocks = list(block.min_runs for block in self.run_blocks)
@@ -316,11 +359,18 @@ class RunProcessor:
         block_size = block_size or self.run_block_size
         if bench_all is None:
             bench_all = self.block_run_count < self.maximum_of_min_runs()
+        if self._sem_targets_enabled():
+            # the significance-based selection of blocks to bench is replaced by the
+            # standard error targets (blocks that already reached theirs are filtered below)
+            bench_all = True
         try:
             to_bench = list((i, b) for (i, b) in enumerate(self.run_blocks) if self._should_run(b, run))
             if not bench_all and self.block_run_count < self.max_runs and not in_standalone_mode:
                 to_bench = [(i, self.run_blocks[i]) for i in self.stats_helper.get_program_ids_to_bench() if self._should_run(self.run_blocks[i], run)]
             to_bench = [(i, b) for (i, b) in to_bench if self.stats_helper.runs[i] is not None and not self.stats_helper.has_error(i)]
+            if self._sem_targets_enabled():
+                # blocks that already reached their standard error target do not need to be benchmarked again
+                to_bench = [(i, b) for (i, b) in to_bench if not self._sem_target_reached(i)]
             if self.shuffle:
                 random.shuffle(to_bench)
             if len(to_bench) == 0:

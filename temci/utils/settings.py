@@ -92,6 +92,12 @@ class Settings(metaclass=Singleton):
                                 // Default({}) // Description(
                                  "Runs per tag (block attribute 'tag'), max('runs', 'per_tag') is used"),
             "runs": Int(lambda x: x >= -1) // Default(-1) // Description("if != -1 sets max and min runs to its value"),
+            "target_standard_error": (Float(lambda x: x >= -1) | Int(lambda x: x >= -1)) // Default(-1.0) // Description(
+                "Benchmark until the standard error of the mean (SEM = stdev/sqrt(n)) of the "
+                "target property is at most this value, -1 == disabled. "
+                "Still respects min_runs and max_runs and is overridden by a fixed 'runs' value"),
+            "target_property": Str() // Default("etime") // Description(
+                "Measured property used for the run/target_standard_error stop condition"),
             "max_time": ValidTimeSpan() // Default("-1") // Description("Maximum time the whole benchmarking should take, "
                                                                         "-1 == no timeout, supports normal time span expressions"), # in seconds
             "max_block_time": ValidTimeSpan() // Default("-1") // Description("Maximum time one run block should take, "

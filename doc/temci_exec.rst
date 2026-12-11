@@ -465,6 +465,41 @@ uncertain comparisons remain or when ``max_runs`` is reached. A single block
 has no pairwise comparisons and therefore stops after its minimum number of
 runs unless ``runs`` fixes a different count.
 
+Benchmarking until a standard error target
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Instead of (or rather in addition to) the significance-based stopping criterion,
+benchmarking can stop once the estimates are precise enough: if
+``run/target_standard_error`` is greater than -1, temci keeps benchmarking a
+block until the *standard error of the mean* (SEM, ``stdev/sqrt(n)`` with
+``ddof=1``) of the property ``run/target_property`` (``etime`` by default) is at
+most the target value. A single observation has an SEM of 0.
+
+A block can override both values via its ``run_config``
+(``-1``/empty inherit the global setting). The rules are:
+
+- a fixed run count (``runs``) takes precedence: no SEM target is applied
+- ``min_runs`` and ``max_runs`` bounds are always respected: the SEM is only
+  checked after ``min_runs`` rounds and benchmarking stops at ``max_runs`` at
+  the latest
+- if the target property isn't measured for a block, temci aborts with an
+  error listing the measured properties
+
+.. code:: yaml
+
+    # settings.yaml (or --target_standard_error / --target_property)
+    run:
+      target_standard_error: 0.5   # stop when SEM(etime) <= 0.5s
+      target_property: etime
+
+.. code:: yaml
+
+    # input.exec.yaml
+    - attributes:
+        description: "my program"
+      run_config:
+        run_cmd: "./my_program"
+        target_standard_error: 10   # this block only needs SEM(etime) <= 10
+
 
 Per-block run settings
 ~~~~~~~~~~~~~~~~~~~~~~

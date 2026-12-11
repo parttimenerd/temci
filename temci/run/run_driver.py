@@ -141,6 +141,17 @@ class RunProgramBlock:
         mbt = self.data.get("max_block_time", None)
         self.max_block_time = mbt if mbt is not None and str(mbt) != "-1" else None  # type: t.Optional[t.Union[str, int]]
         """ Per-block maximum block time, None if the global setting should be used """
+        # target standard error (issue #9): a fixed run count takes precedence,
+        # -1/empty per-block values inherit the global run/target_* settings
+        tsem = self.data.get("target_standard_error", -1)
+        global_tsem = Settings()["run/target_standard_error"]
+        if self.runs != -1:
+            self.target_sem = None  # type: t.Optional[float]
+        else:
+            self.target_sem = tsem if tsem > -1 else (global_tsem if global_tsem > -1 else None)
+        """ SEM the benchmarking of this block stops at, None if no target is set """
+        self.target_property = self.data.get("target_property", "") or Settings()["run/target_property"]  # type: str
+        """ Measured property used for the target_sem stop condition """
 
     def _reject_global_only_keys(self, data: t.Dict[str, t.Any], block_id: int):
         """
@@ -662,7 +673,13 @@ class ExecRunDriver(AbstractRunDriver):
                                                                 "that gives for a specific property a measurement. "
                                                                 "Not all runners support it."),
         "rusage_properties": ValidRusagePropertyList() // Default([])
-                          // Description("Measured properties for rusage that are stored in the benchmarking result")
+                          // Description("Measured properties for rusage that are stored in the benchmarking result"),
+        "target_standard_error": (Float(lambda x: x >= -1) | Int(lambda x: x >= -1)) // Default(-1.0) // Description(
+            "Benchmark this block until the standard error of the mean of the target property is at most "
+            "this value. -1 == use the global run/target_standard_error setting"),
+        "target_property": Str() // Default("") // Description(
+            "Property used for the target_standard_error stop condition. "
+            "Empty == use the global run/target_property setting"),
     }, unknown_keys=True)
 
     registry = {}
