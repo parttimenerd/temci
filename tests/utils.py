@@ -1,5 +1,6 @@
 import os
 import shlex
+import signal
 import subprocess
 import sys
 
@@ -30,7 +31,8 @@ class Result(NamedTuple):
 
 
 def run_temci_proc(args: str, settings: dict = None, files: Dict[str, Union[dict, list, str]] = None,
-                   expect_success: bool = True, misc_env: Dict[str, str] = None) \
+                   expect_success: bool = True, misc_env: Dict[str, str] = None,
+                   timeout: float = None) \
         -> Result:
     """
     Run temci with the passed arguments
@@ -38,6 +40,7 @@ def run_temci_proc(args: str, settings: dict = None, files: Dict[str, Union[dict
     :param settings: settings dictionary, stored in a file called `settings.yaml` and appended to the arguments
     :param files: {file name: content as string or dictionary that is converted into YAML first}c at
     :param expect_success: expect a zero return code
+    :param timeout: optional subprocess timeout in seconds
 
     :return: result of the call
     """
@@ -56,8 +59,14 @@ def run_temci_proc(args: str, settings: dict = None, files: Dict[str, Union[dict
                                 stderr=subprocess.PIPE,
                                 cwd=str(d),
                                 env=env,
-                                universal_newlines=True)
-        out, err = proc.communicate()
+                                universal_newlines=True,
+                                start_new_session=True)
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.communicate()
+            raise AssertionError("temci command timed out after {} seconds: {}".format(timeout, cmd))
         file_contents, yaml_contents = _load_files(files, d=d)
         ret = Result(str(out).strip(), str(err).strip(), proc.returncode, file_contents, yaml_contents)
         if expect_success:

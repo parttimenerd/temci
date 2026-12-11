@@ -207,6 +207,7 @@ class RunWorkerPool(AbstractRunWorkerPool):
         block.is_enqueued = True
         self.result_queue.put((block, self.run_driver.benchmark(block, runs, self.cpuset, timeout=self.next_block_timeout()), id))
         block.is_enqueued = False
+        return True
 
     def results(self, expected_num: int) -> ResultGenerator:
         for i in range(expected_num):#while not self.result_queue.empty():
@@ -240,7 +241,10 @@ class ParallelRunWorkerPool(AbstractRunWorkerPool):
         """ Running benchmarking threads """
         try:
             for i in range(0, self.parallel_number):
-                thread = BenchmarkingThread(i, self, self.run_driver, self.cpuset)
+                # ExecRunDriver and its runners keep per-block mutable state;
+                # never share one driver between benchmarking threads.
+                driver = self.run_driver if i == 0 else RunDriverRegistry.get_for_name(run_driver_name)
+                thread = BenchmarkingThread(i, self, driver, self.cpuset)
                 self.threads.append(thread)
                 thread.start()
         except BaseException:
@@ -249,13 +253,14 @@ class ParallelRunWorkerPool(AbstractRunWorkerPool):
             raise
 
     def submit(self, block: RunProgramBlock, id: int, runs: int):
-        if self.time_left() <= 0:
-            return
+        if not self.has_time_left():
+            return False
         typecheck(block, RunProgramBlock)
         typecheck(runs, NaturalNumber())
         typecheck(id, NaturalNumber())
         block.is_enqueued = True
         self.submit_queue.put((block, id, runs))
+        return True
 
     def results(self, expected_num: int) -> ResultGenerator:
         #while not self.intermediate_queue.empty() or not self.submit_queue.empty() or not self.result_queue.empty():
@@ -263,15 +268,18 @@ class ParallelRunWorkerPool(AbstractRunWorkerPool):
             yield self.result_queue.get()
 
     def teardown(self):
-        super().teardown()
+        for thread in self.threads:
+            thread.stop = True
+        for thread in self.threads:
+            thread.join()
+        drivers = []
+        for thread in self.threads:
+            if all(thread.driver is not driver for driver in drivers):
+                drivers.append(thread.driver)
+        for driver in drivers:
+            driver.teardown()
         self.cpuset.teardown()
-        self.run_driver.teardown()
-        try:
-            for thread in self.threads:
-                thread.stop = True
-                #thread.teardown()
-        except:
-            pass
+        super().teardown()
 
 
 class BenchmarkingThread(threading.Thread):
@@ -316,14 +324,18 @@ class BenchmarkingThread(threading.Thread):
                 else:
                     continue
             try:
-                self.pool.result_queue.put((block, self._process_block(block, runs), block_id))
-                logging.debug("Thread {set_id}: Benchmarked block {id}".format(set_id=self.id, id=block_id))
-                block.is_enqueued = False
-                self.pool.submit_queue.task_done()
-            except BaseException:
-                logging.error("Forced teardown of BenchmarkingThread")
-                #self.teardown()
-                raise
+                result = self._process_block(block, runs)
+            except BaseException as ex:
+                # Always complete the result so the controller cannot wait
+                # forever for a worker that failed unexpectedly.
+                from temci.report.rundata import RecordedInternalError
+                logging.error("Benchmarking thread %d failed: %s", self.id, ex)
+                result = BenchmarkingResultBlock(
+                    error=ex, recorded_error=RecordedInternalError.for_exception(ex))
+            self.pool.result_queue.put((block, result, block_id))
+            logging.debug("Thread {set_id}: Benchmarked block {id}".format(set_id=self.id, id=block_id))
+            block.is_enqueued = False
+            self.pool.submit_queue.task_done()
 
     def _process_block(self, block: RunProgramBlock, runs: int) -> BenchmarkingResultBlock:
         return self.driver.benchmark(block, runs, self.cpuset, self.id, timeout=self.pool.next_block_timeout())

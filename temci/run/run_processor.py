@@ -328,8 +328,8 @@ class RunProcessor:
             benched = 0
             for (id, run_block) in to_bench:
                 if self.pool.has_time_left() > 0:
-                    benched += 1
-                    self.pool.submit(run_block, id, self.run_block_size)
+                    if self.pool.submit(run_block, id, self.run_block_size) is not False:
+                        benched += 1
                 else:
                     logging.warn("Ran into timeout")
                     break
