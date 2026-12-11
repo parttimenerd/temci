@@ -10,6 +10,25 @@ def test_version_command():
     assert result.out.strip().split("\n")[-1] == temci.scripts.version.version
 
 
+def test_baseline_report_uses_the_baseline_block_and_complement_pvalue():
+    # QA bug (README writer): _report_block_with_baseline printed the block's own
+    # description/count as the baseline and the raw p-value as confidence
+    result = run_temci(
+        "report r.yaml --console_baseline fast --properties etime",
+        files={"r.yaml": [
+            {"attributes": {"description": "fast"}, "data": {"etime": [1.0, 1.1, 0.9, 1.0]}},
+            {"attributes": {"description": "slow"}, "data": {"etime": [5.0, 5.2, 4.8, 5.0]}},
+            {"property_descriptions": {"etime": "elapsed"}}]})
+    assert result.ret_code == 0
+    assert "with baseline fast" in result.out
+    baseline_line = [l for l in result.out.splitlines() if "with baseline" in l][0]
+    assert "with baseline slow" not in baseline_line
+    assert "(    4) with baseline fast" in baseline_line
+    # p ~ 0 -> confidence must be reported as 1-p (100%), like the pair report
+    conf_lines = [l for l in result.out.splitlines() if "confidence" in l]
+    assert any("confidence =  100%" in l for l in conf_lines), conf_lines
+
+
 def test_csv_reporter_shows_measurements_by_default():
     # QA finding (#154): the default columns were just the descriptions
     run = run_temci("exec bla.yaml --runs 2 --discarded_runs 0", files={

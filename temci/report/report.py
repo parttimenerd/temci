@@ -239,7 +239,7 @@ class ConsoleReporter(AbstractReporter):
                                     descr_size: int):
         print_func("{descr:<20} ({num:>5}) with baseline {descr2:<20} ({num2:>5})"
                    .format(descr=block.description(), num=len(block.data[block.properties[0]]),
-                           descr2=block.description(), num2=len(block.data[block.properties[0]])))
+                           descr2=baseline.description(), num2=len(baseline.data[baseline.properties[0]])))
         combined_props = set(block.properties) & set(baseline.properties)
         tester = TesterRegistry.get_tester()
         for prop in sorted(combined_props):
@@ -249,13 +249,18 @@ class ConsoleReporter(AbstractReporter):
             base_std = baseline.get_single_properties()[prop].std()
             mean_str = str(FNumber(mean / base_mean, abs_deviation=std / base_mean, is_percent=True))
             dev = "{:>5.5%}".format(std / mean) if mean != 0 else "{:>5.5}".format(std)
+            # show the confidence that the block *differs* from the baseline: if the
+            # null hypothesis was rejected (p < min(stats/uncertainty_range)), report
+            # 1 - p, matching the pair-report convention of _report_list
+            p_value = tester.test(block[prop], baseline[prop])
+            conf = 1 - p_value if p_value is not None and p_value < min(*Settings()["stats/uncertainty_range"]) else p_value
             print_func("\t {{prop:<{}}} mean = {{mean:>15s}}, confidence = {{conf:>5.0%}}, dev = {{dev:>11s}}, "
                        "{{dbase:>11s}}".format(descr_size)
                 .format(
                     prop=prop,
                     mean=mean_str,
                     dev=dev,
-                    conf=tester.test(block[prop], baseline[prop]),
+                    conf=conf,
                     dbase="{:>5.5%}".format(base_std / base_mean) if base_mean != 0 else "{:>5.5}".format(base_std)))
         rels = [(block.get_single_properties()[prop].mean() / baseline.get_single_properties()[prop].mean())
                             for prop in combined_props]
