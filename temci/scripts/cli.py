@@ -227,6 +227,9 @@ def benchmark_and_exit(runs: t.List[dict] = None):
     except run_driver.BenchmarkingError as err:
         logging.error(err)
         sys.exit(ErrorCode.TEMCI_ERROR.value)
+    except run_driver.RunnerSetupError as err:
+        logging.error("Benchmarking aborted: {}".format(err))
+        sys.exit(ErrorCode.TEMCI_ERROR.value)
     except KeyboardInterrupt:
         logging.error("KeyboardInterrupt. Cleaned up everything.")
         sys.exit(ErrorCode.TEMCI_ERROR.value)

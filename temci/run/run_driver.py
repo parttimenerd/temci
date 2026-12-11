@@ -1043,7 +1043,7 @@ class ExecRunner:
         Creates an instance.
 
         :param block: run program block to measure
-        :raises KeyboardInterrupt: if the runner can't be used (e.g. if the used tool isn't installed or compiled)
+        :raises RunnerSetupError: if the runner can't be used (e.g. if the used tool isn't installed or compiled)
         """
         self.misc = self.misc_options.get_default()
         """ Options for this runner """
@@ -1188,7 +1188,7 @@ class PerfStatExecRunner(ExecRunner):
     def __init__(self, block: RunProgramBlock):
         super().__init__(block)
         if not is_perf_available():
-            raise KeyboardInterrupt("The perf tool needed for the perf stat runner isn't installed. You can install it "
+            raise RunnerSetupError("The perf tool needed for the perf stat runner isn't installed. You can install it "
                                     "via the linux-tools (or so) package of your distribution. If it's installed, "
                                     "you might by only allowed to use it with super user rights. Test a simple command "
                                     "like `perf stat /bin/echo` to see what you have to do if you want to use with "
@@ -1261,7 +1261,7 @@ class RusageExecRunner(ExecRunner):
     def __init__(self, block: RunProgramBlock):
         super().__init__(block)
         if not does_command_succeed(setup.script_relative("rusage/rusage") + " true"):
-            raise KeyboardInterrupt("The needed c code for rusage seems to be not compiled properly. "
+            raise RunnerSetupError("The needed c code for rusage seems to be not compiled properly. "
                                     "Please run temci setup.")
 
     def setup_block(self, block: RunProgramBlock, cpuset: CPUSet = None, set_id: int = 0):
@@ -1544,7 +1544,7 @@ class TimeExecRunner(ExecRunner):
     def __init__(self, block: RunProgramBlock):
         super().__init__(block)
         if not does_command_succeed(time_file() + " -v true"):
-            raise KeyboardInterrupt("gnu time seems to be not installed and the time runner can therefore not be used")
+            raise RunnerSetupError("gnu time seems to be not installed and the time runner can therefore not be used")
         fmts = get_av_time_properties_with_format_specifiers()
         self._time_format_spec = rusage_header() + " " + " ".join(["%" + fmts[prop][1] for prop in self.misc["properties"]])
 
@@ -1606,6 +1606,18 @@ class OutputExecRunner(ExecRunner):
 
     def get_property_descriptions(self) -> t.Dict[str, str]:
         return {}
+
+
+class RunnerSetupError(KeyboardInterrupt):
+    """
+    Signals that the runner can't be used at all (e.g. its tool isn't installed or compiled).
+
+    Subclasses KeyboardInterrupt on purpose: the RunProcessor treats a KeyboardInterrupt
+    raised during setup as "abort the whole benchmark now" (see run_processor.py), which is
+    the right behavior for a missing runner tool; the top level CLI handler distinguishes
+    the two so that the user gets the real error message instead of a misleading
+    "KeyboardInterrupt. Cleaned up everything.".
+    """
 
 
 class BenchmarkingError(RuntimeError):

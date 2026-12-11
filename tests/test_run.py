@@ -184,7 +184,8 @@ def test_per_block_runs_progress_issue_136():
             "run_config": {"cmd": "true", "runs": 1}
         }]
     })
-    assert "Benchmark 1 times" in result.out
+    assert "Benchmark 1 time" in result.out
+    assert "Benchmark 1 times" not in result.out
     assert result.out.count("Benchmark 1 out of 1") == 1
     assert "Benchmark 2 out of" not in result.out
     assert len(result.yaml_contents["run_output.yaml"][0]["data"]["stime"]) == 1
@@ -201,3 +202,23 @@ def test_fixed_runs_ignore_adaptive_progress_bounds_issue_137():
         assert result.out.count("Benchmark {} out of 10".format(run)) == 1
     assert "Benchmark 11 out of" not in result.out
     assert len(result.yaml_contents["run_output.yaml"][0]["data"]["stime"]) == 10
+
+
+def test_missing_runner_tool_raises_runner_setup_error(monkeypatch):
+    """
+    A missing runner tool (perf, rusage helper, gnu time) must abort with a clear
+    RunnerSetupError message, not with the misleading "KeyboardInterrupt. Cleaned
+    up everything." top-level handler output.
+    """
+    import temci.run.run_driver as rd
+    monkeypatch.setattr(rd, "does_command_succeed", lambda *a, **k: False)
+    block = rd.RunProgramBlock(0, {}, {"description": "x"})
+    with pytest.raises(rd.RunnerSetupError) as exc_info:
+        rd.TimeExecRunner(block)
+    assert "gnu time" in str(exc_info.value)
+    # the abort-on-KeyboardInterrupt flow of RunProcessor must be preserved:
+    assert isinstance(exc_info.value, KeyboardInterrupt)
+    with pytest.raises(rd.RunnerSetupError):
+        rd.RusageExecRunner(block)
+    with pytest.raises(rd.RunnerSetupError):
+        rd.PerfStatExecRunner(block)
