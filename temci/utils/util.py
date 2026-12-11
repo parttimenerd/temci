@@ -32,10 +32,8 @@ def recursive_exec_for_leafs(data: dict, func, _path_prep = []):
 
 
 def has_root_privileges() -> bool:
-    """
-    Has the current user root privileges?
-    """
-    return does_command_succeed("head /proc/1/stack")
+    """Has the current user root privileges for Linux-only system tuning?"""
+    return sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid() == 0
 
 
 def has_pdflatex() -> bool:
@@ -115,33 +113,36 @@ def on_apple_os() -> bool:
     return sys.platform == 'darwin'
 
 
-class proc_wait_with_rusage:
+_HAS_WAIT4 = hasattr(os, "wait4")  # type: bool
+
+
+class RusagePopen(subprocess.Popen):
     """
-    Each Popen object gets a field rusage
+    A ``subprocess.Popen`` subclass that stores the resource usage of its child
+    process in the ``rusage`` attribute once the process was waited for.
+
+    Unlike a class-level monkeypatch of ``subprocess.Popen._try_wait``, the wait
+    hook lives on the instance, so concurrent benchmarking workers cannot
+    clobber each other's patched method (issue #94).
     """
 
-    def __enter__(self):
-        self.rusage = None
-        self.old_try_wait = subprocess.Popen._try_wait
+    rusage = None  # type: t.Optional['resource.struct_rusage']
+    """ Resource usage of the child process after it terminated (None if unsupported) """
 
-        def try_wait(self, wait_flags):
-            """ Copied from subprocess._try_wait"""
-            try:
-                (pid, sts, _u) = os.wait4(self.pid, wait_flags)
-                self.rusage = _u
-                # instead of: (pid, sts) = os.waitpid(self.pid, wait_flags)
-            except ChildProcessError:
-                # This happens if SIGCLD is set to be ignored or waiting
-                # for child processes has otherwise been disabled for our
-                # process.  This child is dead, we can't get the status.
-                pid = self.pid
-                sts = 0
-            return (pid, sts)
-
-        subprocess.Popen._try_wait = try_wait
-
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        subprocess.Popen._try_wait = self.old_try_wait
+    def _try_wait(self, wait_flags):
+        if not _HAS_WAIT4:
+            return super()._try_wait(wait_flags)
+        try:
+            # instead of: (pid, sts) = os.waitpid(self.pid, wait_flags)
+            (pid, sts, rusage) = os.wait4(self.pid, wait_flags)
+            self.rusage = rusage
+        except ChildProcessError:
+            # This happens if SIGCLD is set to be ignored or waiting
+            # for child processes has otherwise been disabled for our
+            # process.  This child is dead, we can't get the status.
+            pid = self.pid
+            sts = 0
+        return (pid, sts)
 
 
 def join_strs(strs: t.List[str], last_word: str = "and") -> str:
