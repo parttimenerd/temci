@@ -138,6 +138,10 @@ class RunProgramBlock:
             self.runs = self.data["runs"]
         if self.runs != -1:
             self.min_runs = self.max_runs = self.runs
+        if self.min_runs > self.max_runs:
+            # e.g. a block-level max_runs below the global min_runs: honor the stricter
+            # bound instead of producing nonsense like "Benchmark 20 to 5 times"
+            self.min_runs = self.max_runs
         mbt = self.data.get("max_block_time", None)
         self.max_block_time = mbt if mbt is not None and str(mbt) != "-1" else None  # type: t.Optional[t.Union[str, int]]
         """ Per-block maximum block time, None if the global setting should be used """

@@ -1,0 +1,43 @@
+- attributes:
+    description: compress
+  data: {}
+  error:
+    error_output: 'gzip: can''t stat: data.bin (data.bin): No such file or directory
+
+      Command exited with non-zero status 1
+
+      '
+    message: Unexpected return code 1, expected 0
+    output: ''
+    return_code: 1
+- attributes:
+    description: compress best
+  data: {}
+  error:
+    error_output: 'gzip: can''t stat: data.bin (data.bin): No such file or directory
+
+      Command exited with non-zero status 1
+
+      '
+    message: Unexpected return code 1, expected 0
+    output: ''
+    return_code: 1
+- property_descriptions: {}
+- env_info:
+  - - Operating system
+    - - - name
+        - Darwin
+      - - release
+        - 27.2.0
+  - - CPU
+    - - - cpu
+        - b'Apple M4 Pro'
+      - - cores
+        - '12'
+      - - threads
+        - '12'
+  - - Memory
+    - - - total
+        - 48.000GiB
+      - - available
+        - 10.732GiB
