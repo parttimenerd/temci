@@ -82,6 +82,20 @@ def test_init_example_is_runnable():
     assert all(len(r["data"]["etime"]) >= 2 for r in runs)
 
 
+def test_friendly_errors_for_missing_files(caplog):
+    # fresh-user audit: no tracebacks for missing run/result files
+    import logging as _logging
+    with caplog.at_level(_logging.ERROR):
+        result = run_temci("run missing.yaml", expect_success=False)
+        combined1 = result.out + result.err + caplog.text
+        result = run_temci("report", expect_success=False)
+        combined2 = result.out + result.err + caplog.text
+    assert "Input file 'missing.yaml' doesn't exist" in combined1
+    assert "Traceback" not in combined1
+    assert "No benchmarking result file" in combined2
+    assert "Traceback" not in combined2
+
+
 def test_setup_command():
     # compiles the helper binaries in the temci scripts directory
     result = run_temci("setup")

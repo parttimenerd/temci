@@ -62,11 +62,11 @@ For details, see the LICENSE file in the source folder of temci.
 This program is in a beta stage. It can tune your system for benchmarking
 (mostly via cpusets on Linux); the effects should always be reversible.
 
-Getting started:  temci init example && temci run example.yaml
-Quick one-liners: temci short exec CMD1 CMD2 --runs 5
-Accuracy targets: --target_standard_error / --target_property (see also per-block
-                  max_block_time/target_* in run_config files)
-Full docs:        https://temci.readthedocs.io
+Get started:  `temci init example` then `temci run example.yaml`.
+Quick one-liners:  `temci short exec CMD1 CMD2 --runs 5`.
+Accuracy knobs:  `--target_standard_error`/`--target_property` and per-block
+`max_block_time`/`target_*` in run config files.
+Docs:  https://temci.readthedocs.io
 
 Plugins are loaded from `~/.temci` and from the environment
 variable `TEMCI_PLUGIN_PATH` (colon separated paths).
@@ -345,6 +345,15 @@ def report(*args, **kwargs):
 
 @document_func(command_docs["report"], common_options, report_options)
 def temci__report(report_file: t.List[str], **kwargs):
+    files = [report_file] if isinstance(report_file, str) else list(report_file or [])
+    if not files:
+        files = [Settings()["report/in"]] if isinstance(Settings()["report/in"], str) \
+                else list(Settings()["report/in"])
+    if not any(os.path.exists(f) for f in files):
+        logging.error("No benchmarking result file {} found. "
+                      "Benchmark something first (e.g. `temci run example.yaml`) "
+                      "or pass the result file explicitly.".format(", ".join(files)))
+        sys.exit(ErrorCode.TEMCI_ERROR.value)
     Settings()["report/in"] = report_file
     ReportProcessor().report()
 

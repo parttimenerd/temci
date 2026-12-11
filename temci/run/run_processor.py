@@ -43,6 +43,12 @@ class RunProcessor:
         :param show_report: show a short report after finishing the benchmarking?
         """
         if runs is None:
+            in_file = Settings()["run/in"]
+            if not os.path.exists(in_file):
+                raise BenchmarkingError(
+                    "Input file '{}' doesn't exist. Create an example with "
+                    "`temci init example` (then `temci run example.yaml`) or pass an "
+                    "existing run configuration file.".format(in_file))
             typecheck(Settings()["run/in"], ValidYamlFileName(), value_name="run/in")
             with open(Settings()["run/in"], "r") as f:
                 runs = yaml.safe_load(f)
