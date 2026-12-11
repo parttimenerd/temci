@@ -1,6 +1,30 @@
 Changelog
 =========
 
+0.8.0 (revival, 2026-12-11)
+---------------------------
+Maintenance/revival release:
+
+* Python floor raised to 3.12; CI matrix (Linux + macOS) runs 3.12 and the
+  latest stable Python; parallel benchmarking fixed on both platforms
+* Fixed #94: thread-safe ``rusage`` capture (no more class-level
+  ``subprocess`` monkeypatching), independent run drivers per parallel worker,
+  robust worker teardown, cpuset platform handling on macOS
+* Fixed #136: per-block run progress output while benchmarking
+* Fixed #137: fixed run counts now take precedence over adaptive bounds
+* Fixed #138: failing program output (stdout/stderr, exit code) is now included
+  in console and file reports
+* New #70: per-block run settings validation (global-only keys like
+  ``show_report`` in a ``run_config`` are rejected with a clear error) and
+  per-block ``max_block_time``
+* New #9: benchmarking until a target standard error of the mean is reached
+  (``run/target_standard_error``/``run/target_property`` and per-block
+  ``run_config`` equivalents)
+* Dependency refresh: floors set to the current stable releases, the dormant
+  ``fn``, ``wcwidth`` and ``unicodecsv`` dependencies removed completely,
+  ``tests_require`` replaced by the ``test`` extra, CI pytest pin
+* README rewritten as markdown with verified examples
+
 0.8.5
 -----
 - add `disable_turbo_boost` plugin, supporting amd and intel cpus
