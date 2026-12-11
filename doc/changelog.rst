@@ -1,25 +1,10 @@
 Changelog
 =========
 
-0.8.6 (2026-12-11)
-------------------
-Usability round 2 (supersedes the same-day 0.8.0 git release):
-
-* Fixed #153: duplicated click options from stacked decorators are gone
-  (`--help` is clean; the pytest warning count dropped 2231 -> 0)
-* Fixed #154: the csv reporter now emits measurements by default
-  (`columns = ['description', 'all']`, `all` expands to every property's mean);
-  `--csv_out file.csv` no longer requires a directory component
-* `temci init example` writes a runnable example benchmark
-* `temci run <file.yaml>` alias; `temci --version`; friendly errors instead of
-  tracebacks for missing input/result files; getting-started pointers in the
-  root `--help` epilog
-* Packaging migrated from setup.py/setup.cfg to a single `pyproject.toml`
-  (version stays in `temci/scripts/version.py`)
-
 0.8.0 (revival, 2026-12-11)
 ---------------------------
-Maintenance/revival release:
+Maintenance/revival release (a same-day 0.8.6 git bump for the second round
+was folded back into 0.8.0 for the fresh release):
 
 * Python floor raised to 3.12; CI matrix (Linux + macOS) runs 3.12 and the
   latest stable Python; parallel benchmarking fixed on both platforms
@@ -40,6 +25,41 @@ Maintenance/revival release:
   ``fn``, ``wcwidth`` and ``unicodecsv`` dependencies removed completely,
   ``tests_require`` replaced by the ``test`` extra, CI pytest pin
 * README rewritten as markdown with verified examples
+* Fixed #153: duplicated click options from stacked decorators are gone
+  (``--help`` is clean)
+* Fixed #154: the csv reporter emits measurements by default
+  (``columns = ['description', 'all']``); ``--csv_out file.csv`` no longer
+  requires a directory component
+* ``temci init example`` writes a runnable example benchmark; ``temci run
+  <file.yaml>`` alias; ``temci --version``; friendly errors instead of
+  tracebacks for missing input/result files
+* Packaging migrated from setup.py/setup.cfg to a single ``pyproject.toml``
+  (version stays in ``temci/scripts/version.py``)
+* Fixed #155: reports no longer print ``nan%``/``±inf`` artifacts for
+  zero-variance or zero-mean properties — a significant-digit placeholder
+  (``–``) marks undefined relative means, confidences and geometric means
+  in console and HTML reports (also fixes bogus stat warnings and the
+  crashing number renderer edges for huge/tiny values)
+* Fixed: the ``anderson`` tester reported every comparison as "equal"
+  (percent-vs-fraction scale bug against modern scipy) and crashed on
+  constant samples; it now gives sane verdicts and "cannot tell" placeholders
+* Fixed: ``--console_baseline_position after``/``both`` compared only the last
+  block of a cluster; ``instead`` crashed with an UnboundLocalError
+* Fixed: missing runner tools (perf, rusage helper, GNU time) abort with a
+  real "Benchmarking aborted: …" message instead of a misleading
+  "KeyboardInterrupt. Cleaned up everything."
+* Fixed: filters that select nothing fail loudly with exit 255 and the list of
+  available names: ``--console_baseline`` no-match, ``--properties`` no-match,
+  ``--included_blocks`` no-match (exec and report); invalid regexes in these
+  filters no longer produce ``re.error`` tracebacks
+* Fixed: csv reporter robustness — empty ``--csv_columns`` (IndexError),
+  unknown attributes/properties (KeyError/SyntaxError tracebacks) now give
+  clean errors; unknown property names list the available ones
+* Fixed: ``temci completion bash`` help said "for zsh"; ``temci format``
+  accepts negative numbers; progress labels are grammatical
+  ("Benchmark 1 time", "Make the 1 discarded benchmark")
+* Config-type errors exit with 255 (temci failed), reserving exit 1 for
+  benchmarked program failures as documented
 
 0.8.5
 -----
