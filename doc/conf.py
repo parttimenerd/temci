@@ -70,6 +70,8 @@ def _readme_markdown_to_rst(md: str) -> str:
             continue
         if _re.match(r"^\[!\[.*\]\(.*\)\]\(.*\)$", raw):  # badge lines
             continue
+        if raw.startswith(">"):  # markdown blockquote -> plain paragraph
+            raw = raw.lstrip("> ")
         if raw.startswith("#"):  # yaml/python comments inside paragraphs
             out.append("")
             continue
