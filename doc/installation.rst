@@ -5,7 +5,7 @@ This page covers installating and updating temci.
 System Requirements
 -------------------
 
-* Python 3.12 or newer (tested on Python 3.12 and 3.13)
+* Python 3.12 or newer (CI gates on Python 3.12 and the latest stable release, currently 3.15)
 * Linux or macOS (see `Supported Operating Systems <temci.run.html>`_)
 * Processor with an x86 or AMD64 architecture (although most features should work on ARM too)
 
