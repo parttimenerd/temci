@@ -78,7 +78,7 @@ def _store_files(files: Dict[str, Union[dict, list, str]] = None, d: str = "."):
     if files is not None:
         for file, content in files.items():
             with open(d + "/" + file, "w") as f:
-                if isinstance(f, str):
+                if isinstance(content, str):
                     print(content, file=f)
                 else:
                     yaml.dump(content, f)

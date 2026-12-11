@@ -69,6 +69,19 @@ def test_init_settings_command():
     assert created, repr(result.file_contents.keys())
 
 
+def test_init_example_is_runnable():
+    result = run_temci("init example")
+    assert result.ret_code == 0
+    assert "example.yaml" in result.file_contents
+    from temci.scripts.cli import INIT_EXAMPLE_YAML
+    result = run_temci("run example.yaml --discarded_runs 0",
+                       files={"example.yaml": INIT_EXAMPLE_YAML})
+    assert result.ret_code == 0
+    runs = [r for r in result.yaml_contents["run_output.yaml"] if "attributes" in r]
+    assert len(runs) == 2
+    assert all(len(r["data"]["etime"]) >= 2 for r in runs)
+
+
 def test_setup_command():
     # compiles the helper binaries in the temci scripts directory
     result = run_temci("setup")

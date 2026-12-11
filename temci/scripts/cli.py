@@ -62,6 +62,12 @@ For details, see the LICENSE file in the source folder of temci.
 This program is in a beta stage. It can tune your system for benchmarking
 (mostly via cpusets on Linux); the effects should always be reversible.
 
+Getting started:  temci init example && temci run example.yaml
+Quick one-liners: temci short exec CMD1 CMD2 --runs 5
+Accuracy targets: --target_standard_error / --target_property (see also per-block
+                  max_block_time/target_* in run_config files)
+Full docs:        https://temci.readthedocs.io
+
 Plugins are loaded from `~/.temci` and from the environment
 variable `TEMCI_PLUGIN_PATH` (colon separated paths).
 """.format(temci.scripts.version.version, datetime.datetime.now().year))
@@ -137,7 +143,8 @@ misc_commands = {
         "sub_commands": {
             "settings": CmdOptionList(),
             "build_config": CmdOptionList(),
-            "run_config": CmdOptionList()
+            "run_config": CmdOptionList(),
+            "example": CmdOptionList()
         }
     },
     "completion": {
@@ -192,7 +199,9 @@ misc_commands_description = {
         "build_config":
             "Creates a sample build config file build_config.yaml (or the file name passed) in the current directory",
         "run_config":
-            "Creates a sample exec run config file run_config.yaml (or the file name passed) in the current directory"
+            "Creates a sample exec run config file run_config.yaml (or the file name passed) in the current directory",
+        "example":
+            "Creates a runnable example benchmark file example.yaml (or the file name passed): two blocks, benchmark them with 'temci run example.yaml'"
     },
     "short": {
         "exec": "Execute commands directly with the exec run driver",
@@ -388,6 +397,48 @@ def temci__init__build_config(file, **kwargs):
 @click.argument('file', type=click.Path(exists=False), default="run_config.yaml")
 def run_config(file, **kwargs):
     temci__init__run_config(file, **kwargs)
+
+
+INIT_EXAMPLE_YAML = """# A runnable temci example. Start the benchmarking with:
+#   temci run example.yaml
+# It measures the wall time (etime) of both commands, compares them
+# statistically and prints a report. See `temci exec --help` or
+# https://temci.readthedocs.io for all options.
+
+- attributes:
+    description: sleep 10ms
+  run_config:
+    run_cmd: sleep 0.01
+    min_runs: 2        # at least this many measurements per block
+    max_runs: 5        # ... at most this many
+    #max_block_time: 2s    # kill a single run of this block after 2 seconds
+    #target_standard_error: 0.001  # benchmark until SEM(etime) is <= 1ms
+    #target_property: etime        # property for the SEM target (default: etime)
+
+- attributes:
+    description: sleep 20ms
+  run_config:
+    run_cmd: sleep 0.02
+    min_runs: 2
+    max_runs: 5
+"""
+
+
+@init.command(short_help=misc_commands_description["init"]["example"], name="example")
+@cmd_option(misc_commands["init"]["sub_commands"]["example"])
+@cmd_option(common_options)
+@click.argument('file', type=click.Path(exists=False), default="example.yaml")
+def example(file, **kwargs):
+    temci__init__example(file, **kwargs)
+
+
+@document_func(misc_commands_description["init"]["example"],
+               misc_commands["init"]["sub_commands"]["example"],
+               common_options)
+def temci__init__example(file, **kwargs):
+    with open(file, "w") as f:
+        f.write(INIT_EXAMPLE_YAML)
+    click.echo("Wrote {}. Benchmark it via: temci run {}".format(file, file))
 
 
 @document_func(misc_commands_description["init"]["run_config"],
