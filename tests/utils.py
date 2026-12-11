@@ -119,38 +119,43 @@ def run_temci_click(args: str, settings: dict = None, files: Dict[str, Union[dic
     set = Settings().type_scheme.get_default().copy()
     prior = set.copy()
     set.update(settings or {})
-    with runner.isolated_filesystem():
-        cmd = args
-        _store_files(files)
-        with open("settings.yaml", "w") as f:
-            yaml.dump(set, f)
-        env = os.environ.copy()
-        env["LC_ALL"] = "en_US.utf-8"
-        env.update(misc_env or {})
-        args = sys.argv.copy()
-        sys.argv = shlex.split("temci " + cmd)
-        err_code = None
-        exc = None
+    with tempfile.TemporaryDirectory() as isolated:  # replaces the deprecated runner.isolated_filesystem()
+        prev_cwd = os.getcwd()
+        os.chdir(isolated)
         try:
-            result = runner.invoke(cli, cmd.replace(" ", " --settings settings.yaml ", 1), env=env, catch_exceptions=True)
-        except Exception as ex:
-            print("".join(traceback.format_exception(None, ex, ex.__traceback__)), sys.stderr)
-            err_code = ErrorCode.TEMCI_ERROR
-            exc = ex
-        sys.argv = args
-        file_contents, yaml_contents = _load_files(files)
-        ret = Result(result.output.strip(), str(result.stderr_bytes).strip(),
-                     err_code if err_code is not None else result.exit_code, file_contents, yaml_contents)
-        Settings().load_from_dict(prior)
-        if result.exception and not isinstance(result.exception, SystemExit):
-            print(repr(ret))
-            if raise_exc:
-                raise result.exception
-        if exc and raise_exc:
-            raise exc
-        if expect_success:
-            assert result.exit_code == 0, repr(ret)
-        return ret
+            cmd = args
+            _store_files(files)
+            with open("settings.yaml", "w") as f:
+                yaml.dump(set, f)
+            env = os.environ.copy()
+            env["LC_ALL"] = "en_US.utf-8"
+            env.update(misc_env or {})
+            args = sys.argv.copy()
+            sys.argv = shlex.split("temci " + cmd)
+            err_code = None
+            exc = None
+            try:
+                result = runner.invoke(cli, cmd.replace(" ", " --settings settings.yaml ", 1), env=env, catch_exceptions=True)
+            except Exception as ex:
+                print("".join(traceback.format_exception(None, ex, ex.__traceback__)), sys.stderr)
+                err_code = ErrorCode.TEMCI_ERROR
+                exc = ex
+            sys.argv = args
+            file_contents, yaml_contents = _load_files(files)
+            ret = Result(result.output.strip(), str(result.stderr_bytes).strip(),
+                         err_code if err_code is not None else result.exit_code, file_contents, yaml_contents)
+            Settings().load_from_dict(prior)
+            if result.exception and not isinstance(result.exception, SystemExit):
+                print(repr(ret))
+                if raise_exc:
+                    raise result.exception
+            if exc and raise_exc:
+                raise exc
+            if expect_success:
+                assert result.exit_code == 0, repr(ret)
+            return ret
+        finally:
+            os.chdir(prev_cwd)
 
 
 def run_temci(args: str, settings: dict = None, files: Dict[str, Union[dict, list, str]] = None,
