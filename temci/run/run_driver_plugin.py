@@ -571,5 +571,5 @@ class DiscardedRuns(AbstractRunDriverPlugin):
     """
 
     def setup(self):
-        Settings()["run/discarded_runs"] = True
+        Settings()["run/discarded_runs"] = self.misc_settings["runs"]
 
