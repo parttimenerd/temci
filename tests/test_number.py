@@ -30,6 +30,36 @@ def test_fnumber_zero_value_no_deviation_crash():
     assert FNumber(1, rel_deviation=float("nan")).format() == NAN_PLACEHOLDER
 
 
+def test_format_number_huge_and_tiny_values():
+    """SI prefixes end at yotta (1e24); beyond that fall back to e-notation instead of crashing."""
+    assert format_number(1e24, scientific_notation=True) == "1.000Y"
+    assert format_number(1e-21, scientific_notation=True) == "1.000y"
+    assert format_number(1e30, scientific_notation=True) == "1.000e30"
+    assert format_number(1e308, scientific_notation=True) == "100.000e306"  # 1e308/1e306 with float fuzz
+    assert format_number(1e-24, scientific_notation=True) == "1.000e-24"
+    assert format_number(1e-30, scientific_notation=True) == "1.000e-30"
+    assert format_number(1e-300, scientific_notation=True) == "1.000e-300"
+    # with si_prefixes off the plain e notation is used in any case
+    assert format_number(1e30, scientific_notation=True, scientific_notation_si_prefixes=False) == "1.000e30"
+
+
+def test_format_number_properties_edge_cases():
+    """Brief edge cases: negative values, deviation larger than the number, int inputs."""
+    # deviation bigger than the number: everything is insignificant, but no crash
+    out = format_number(1.0, deviation=1000.0)
+    assert "(" in out and ")" in out
+    # negative percentages
+    assert FNumber(-0.25, is_percent=True).format() == "-25.000%"
+    assert FNumber(-0.25, abs_deviation=0.01, is_percent=True).format() == "-2(5).(000)%"  # the "5" is within 2σ
+    # ints and int-like values
+    assert FNumber(1000000).format().endswith("M")
+    assert FNumber(0, abs_deviation=0).format() == "0.000"
+    # deviation exactly 0 disables parentheses
+    assert "(" not in FNumber(1.5, abs_deviation=0).format()
+    # tiny positive with deviation stays finite and parseable
+    assert "%" in FNumber(1e-9, abs_deviation=1e-9, is_percent=True).format()
+
+
 def test_format_number_basic():
     assert format_number(1.0, 0.5) == "1.(000)"
     assert format_number(1.56, 0.005) == "1.56(0)"

@@ -353,7 +353,9 @@ def format_number_sn(number: Number, scientific_notation_steps: int = 3,
     fmt = "%.{}f".format(decimal_places) % number
     e = "e" + str(sig * scientific_notation_steps)
     if si_prefixes:
-        e = _number_to_si_prefix(sig * 3)
+        prefix = _number_to_si_prefix(sig * scientific_notation_steps)
+        if prefix is not None:
+            e = prefix
     kwargs["scientific_notation"] = False
     if deviation:
         fmt = _format_number(number, deviation=deviation, **kwargs)
@@ -362,10 +364,15 @@ def format_number_sn(number: Number, scientific_notation_steps: int = 3,
     return fmt
 
 
-def _number_to_si_prefix(exponent: int) -> str:
-    assert exponent % 3 == 0 and 24 >= exponent >= -24
-    return ["Y", "Z", "E", "P", "T", "G", "M", "k",
-            "", "m", "µ", "n", "f", "a", "z", "y"][int((24 - exponent) / 3)]
+def _number_to_si_prefix(exponent: int) -> t.Optional[str]:
+    """
+    Returns the SI prefix for the passed exponent of ten, or None if the SI
+    range (yotta=24 down to yocto=-21) does not cover it.
+    """
+    if 24 >= exponent >= -21:
+        return ["Y", "Z", "E", "P", "T", "G", "M", "k",
+                "", "m", "µ", "n", "f", "a", "z", "y"][int((24 - exponent) / 3)]
+    return None
 
 
 def _last_significant_digit(number: Number, abs_deviation: float, sigmas: int = 2,
