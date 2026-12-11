@@ -122,7 +122,7 @@ The simplest way is to use the `Nix package manager <https://nixos.org/nix/>`_, 
 
           nix-env -f https://github.com/parttimenerd/temci/archive/master.tar.gz -i
 
-Using pip requiring at least Python 3.10:
+Using pip requiring at least Python 3.12:
 
 .. code:: sh
 
