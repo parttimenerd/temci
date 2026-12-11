@@ -4,6 +4,8 @@ and the RunDataStatsHelper that provides helper methods for working with
 these objects.
 """
 import re
+import sys
+import logging
 import traceback
 from functools import reduce
 
@@ -350,7 +352,16 @@ class RunDataStatsHelper(object):
                                                             Settings()["stats/uncertainty_range"])  # type: Tester
         """ Used statistical tester """
         typecheck(runs, List(T(RunData)))
-        self.runs = filter_runs(runs, included_blocks or Settings()["report/included_blocks"])  # type: t.List[RunData]
+        _included = included_blocks or Settings()["report/included_blocks"]
+        _all_runs = runs
+        self.runs = filter_runs(runs, _included)  # type: t.List[RunData]
+        if "all" not in _included and len(self.runs) == 0 and len([r for r in _all_runs if not r.discarded]) > 0:
+            # an --included_blocks report filter matching no block must not silently report nothing
+            logging.error("None of the benchmark blocks matches the included_blocks filter {}. "
+                          "Available blocks: {}".format(
+                              list(_included),
+                              ", ".join(sorted({r.description() for r in _all_runs if not r.discarded}))))
+            sys.exit(255)  # ErrorCode.TEMCI_ERROR
         self.errorneous_runs = errorneous_runs or [r for r in self.runs if r.has_error()]
         self.runs = [r for r in self.runs if not r.has_error() or (any(len(v) > 0 for v,p in r.data.items()))]
         """ Data of serveral runs from several measured program blocks """

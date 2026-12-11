@@ -184,6 +184,30 @@ def test_baseline_pattern_exact_match_with_regex_special_chars():
     assert "with baseline weird (name" in out
 
 
+def test_included_blocks_no_match_errors(caplog):
+    """--included_blocks selecting nothing (exec and report) must error loudly, not 'succeed' empty."""
+    import logging as _logging
+    files = {"inc.yaml": [
+        {"attributes": {"description": "a1"}, "run_config": {"run_cmd": "true"}},
+        {"attributes": {"description": "a2"}, "run_config": {"run_cmd": "true"}}
+    ]}
+    with caplog.at_level(_logging.ERROR):
+        r = run_temci("exec inc.yaml --included_blocks zzz --runs 1 --discarded_runs 0",
+                      files=files, expect_success=False)
+    combined = r.out + r.err + caplog.text
+    assert r.ret_code == 255, repr(r)
+    assert "None of the 2 program blocks matches the included_blocks filter" in combined
+    assert "Available blocks: a1, a2" in combined
+    assert "Traceback" not in combined
+
+    r2 = run_temci("report in.yaml --included_blocks nosuch", files={
+        "in.yaml": [{"attributes": {"description": "XYZ"}, "data": {"p": [1, 2]}}]
+    }, expect_success=False)
+    combined2 = r2.out + r2.err + caplog.text
+    assert r2.ret_code == 255, repr(r2)
+    assert "None of the benchmark blocks matches" in combined2
+
+
 def test_console_baseline_positions():
     """Every --console_baseline_position must work; 'instead' crashed with UnboundLocalError (bug hunt)."""
     files = {"in.yaml": [

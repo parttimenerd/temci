@@ -60,6 +60,14 @@ class RunProcessor:
             self.run_blocks.append(RunProgramBlock.from_dict(id, copy.deepcopy(run)))
         old_blocks = self.run_blocks
         self.run_blocks = filter_runs(self.run_blocks, Settings()["run/included_blocks"])
+        if len(self.run_blocks) == 0 and len(old_blocks) > 0:
+            # a --included_blocks filter that selects nothing must not "succeed" with an empty run
+            raise BenchmarkingError("None of the {} program blocks matches the included_blocks filter {}. "
+                                    "Available blocks: {}".format(
+                                        len(old_blocks),
+                                        list(Settings()["run/included_blocks"]),
+                                        ", ".join(sorted({str(b.attributes.get("description", "<no description>"))
+                                                          for b in old_blocks}))))
         self.runs = [runs[next(i for i, o in enumerate(old_blocks) if o == b)] for b in self.run_blocks]
         self.append = Settings().default(append, "run/append")  # type: bool
         """ Append to the old benchmarks if there are any in the result file? """

@@ -1042,12 +1042,14 @@ def cli_with_error_catching():
         cli_with_verb_arg_handling()
     except EnvironmentError as err:
         logging.error(err)
-        exit(1)
+        # a temci-side environment/config problem, not a benchmarked program failure:
+        # exit 255 (TEMCI_ERROR) per the documented exit code contract
+        sys.exit(255)
     except TypeError as err:
         logging.error(err)
         import traceback
         logging.debug("".join(traceback.format_exception(None, err, err.__traceback__)))
-        exit(1)
+        sys.exit(255)  # ErrorCode.TEMCI_ERROR
 
 
 @cli.command(short_help=command_docs["setup"])
