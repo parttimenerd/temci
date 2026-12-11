@@ -115,6 +115,7 @@ class RunProgramBlock:
         """ Used type of run driver """
         self.type_scheme = self.run_driver_class.block_type_scheme  # type: Type
         """ Configuration type scheme of the used run driver """
+        self._reject_global_only_keys(data, id)
         self.data = deepcopy(self.run_driver_class.block_type_scheme.get_default())  # type: t.Dict[str, t.Any]
         """ Run driver configuration """
         self.data.update(data)
@@ -137,6 +138,34 @@ class RunProgramBlock:
             self.runs = self.data["runs"]
         if self.runs != -1:
             self.min_runs = self.max_runs = self.runs
+        mbt = self.data.get("max_block_time", None)
+        self.max_block_time = mbt if mbt is not None and str(mbt) != "-1" else None  # type: t.Optional[t.Union[str, int]]
+        """ Per-block maximum block time, None if the global setting should be used """
+
+    def _reject_global_only_keys(self, data: t.Dict[str, t.Any], block_id: int):
+        """
+        Rejects run_config keys that name a global-only setting (and would therefore be
+        silently ignored), e.g. ``show_report``.
+        Keys that are neither declared in the block type scheme nor a known setting are
+        kept (they may configure plugins or runners).
+
+        :param data: the passed run configuration
+        :param block_id: id of this program block (used for the error message)
+        :raises TypeError: if a run_config key is a global-only setting
+        """
+        allowed_keys = set(self.type_scheme.data.keys()) \
+                       | set(self.run_driver_class.registry.keys()) \
+                       | set(getattr(self.run_driver_class, "runners", {}).keys())
+        for key in data:
+            if key in allowed_keys:
+                continue
+            for path in ([key], ["run", key]):
+                if Settings().validate_key_path(path):
+                    raise TypeError(
+                        "'{}' in the run_config of the program block no. {} is a "
+                        "global-only setting ('{}') and would be ignored; set it via the settings "
+                        "file or its command line option instead. Valid run_config keys include: {}".format(
+                            key, block_id, "/".join(path), sorted(allowed_keys)))
 
     def __getitem__(self, key: str) -> t.Any:
         """
@@ -626,6 +655,9 @@ class ExecRunDriver(AbstractRunDriver):
                                                                          "specifications if > -1"),
         "runs": Int(lambda x: x >= -1) // Default(-1) // Description("Override min run and max run"
                                                                      "specifications if > -1"),
+        "max_block_time": ValidTimeSpan() // Default("-1") // Description("Maximum time one benchmarking "
+                                                                          "run of this block should take, "
+                                                                          "-1 == use the global setting"),
         "parse_output": Bool() // Default(False) // Description("Parse the program output as a YAML dictionary of "
                                                                 "that gives for a specific property a measurement. "
                                                                 "Not all runners support it."),
@@ -916,6 +948,9 @@ class ShellRunDriver(ExecRunDriver):
         "run_cmd": Str() // Default("sh") // Description("Command to run"),
         "env": Dict(unknown_keys=True, key_type=Str()) // Default({}) // Description("Environment variables"),
         "cwd": (List(Str()) | Str()) // Default(".") // Description("Execution directory"),
+        "max_block_time": ValidTimeSpan() // Default("-1") // Description("Maximum time one benchmarking "
+                                                                          "run of this block should take, "
+                                                                          "-1 == use the global setting"),
     }, unknown_keys=True)
     runs_benchmarks = False
     store_files = False

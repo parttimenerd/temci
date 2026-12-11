@@ -466,6 +466,30 @@ has no pairwise comparisons and therefore stops after its minimum number of
 runs unless ``runs`` fixes a different count.
 
 
+Per-block run settings
+~~~~~~~~~~~~~~~~~~~~~~
+Not every ``run`` setting can be set per program block: the ``run_config`` of a
+block only accepts block-level keys (such as ``run_cmd``, ``runner``, ``env``,
+``runs``, ``min_runs``, ``max_runs`` and ``max_block_time``) and keys that
+configure run drivers plugins or runners (e.g. ``sleep`` or ``time``).
+Keys that name a global-only setting (such as ``show_report``) are rejected
+with a ``TypeError``, because they would otherwise be silently ignored.
+
+The block-level ``max_block_time`` setting overrides the global
+``run/max_block_time`` setting for that block:
+
+.. code:: yaml
+
+    - attributes:
+        description: "quick program"
+      run_config:
+        run_cmd: "sleep 30"
+        max_block_time: "2s"   # this block times out after 2 seconds
+
+The value is a time span expression (``"30s"``, ``"2m"``, ``"-1"`` to fall back
+to the global setting) and bounds each benchmarking run of the block.
+
+
 Runners
 -------
 The runners are selected on the command line using the ``--runner`` option and the configuration file
