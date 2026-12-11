@@ -2051,7 +2051,9 @@ class Codespeed2Reporter(AbstractReporter):
         json.dump(res, sys.stdout)
 
 
-@register(ReporterRegistry, "velcom", Dict({}))
+@register(ReporterRegistry, "velcom", Dict({
+    "out": FileNameOrStdOut() // Default("-") // Description("Output file name or `-` (stdout)")
+}))
 class VelcomReporter(AbstractReporter):
     """
     Reporter that outputs JSON as specified by
@@ -2074,6 +2076,8 @@ class VelcomReporter(AbstractReporter):
         Create a report and output it as configured.
         """
         import json
+        import click
+        out = click.open_file(self.misc["out"], mode='w') if self.misc["out"] != "-" else sys.stdout
         res = {}
         erroneous_runs = self.stats_helper.errorneous_runs
         successful_runs = [run for run in self.stats_helper.runs if not run.has_error()]
@@ -2081,7 +2085,7 @@ class VelcomReporter(AbstractReporter):
             return json.dump({
                 "error": "\n".join("[{}] {}".format(run.description(), run.recorded_error.report_message())
                                    for run in erroneous_runs)
-            }, sys.stdout)
+            }, out)
         for run in erroneous_runs:
             bench_res = {}
             # VelCom requires a metric for each error measurement. Use an
@@ -2098,4 +2102,4 @@ class VelcomReporter(AbstractReporter):
                     "interpretation": "LESS_IS_BETTER"
                 }
             res[run.description()] = bench_res
-        json.dump(res, sys.stdout)
+        json.dump(res, out)

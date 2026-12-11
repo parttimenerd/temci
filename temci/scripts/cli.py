@@ -10,8 +10,12 @@ import warnings
 
 from temci.scripts.temci_completion import completion_file_name, create_completion_dir
 from temci.utils import util
-if __name__ == "__main__":
-    util.allow_all_imports = True
+
+# temci's CLI always reports with numpy/scipy available. Importing numpy is not a
+# measurable startup cost (~0.1s on a warm cache) and only doing this when cli.py
+# was executed as __main__ silently disabled the console reporter for library
+# users (temci.utils.library_init) and for sphinx (SPHINXDOC=True).
+util.allow_all_imports = True
 
 warnings.simplefilter("ignore")
 import shutil
@@ -55,12 +59,13 @@ This is free software, and you are welcome to redistribute it
 under certain conditions.
 For details, see the LICENSE file in the source folder of temci.
 
-This program is still in an alpha stage. It may happen that
-your system needs to be rebooted to be usable again.
+This program is in a beta stage. It can tune your system for benchmarking
+(mostly via cpusets on Linux); the effects should always be reversible.
 
 Plugins are loaded from `~/.temci` and from the environment
 variable `TEMCI_PLUGIN_PATH` (colon separated paths).
 """.format(temci.scripts.version.version, datetime.datetime.now().year))
+@click.version_option(temci.scripts.version.version, prog_name="temci")
 @click.pass_context
 def cli(ctx: click.Context):
     if "TEMCI_ENV" in os.environ:
@@ -71,6 +76,7 @@ def cli(ctx: click.Context):
 
 command_docs = {
     "build": "Build programs and output modified run config file",
+    "run": "Benchmark the programs in a run configuration file (alias for 'exec')",
     "report": "Generate a report from benchmarking result",
     "init": "Helper commands to initialize files (like settings)",
     "completion": "Creates completion files for several shells.",
@@ -949,6 +955,16 @@ def cli_with_verb_arg_handling():
         split_index = sys.argv.index("--")
         sys.argv = sys.argv[:split_index] + [" ".join(sys.argv[split_index + 1:])]
     cli()
+
+
+@cli.command(name="run", short_help="Benchmark the programs in a run configuration file (alias for 'exec')")
+@click.argument('run_file', default="")
+@cmd_option(CmdOptionList(common_options, run_options["common"], run_options["run_driver_specific"]["exec"]))
+def run(run_file: str, **kwargs):
+    if run_file != "":
+        Settings()["run/in"] = run_file
+    Settings()["run/driver"] = "exec"
+    benchmark_and_exit()
 
 
 def cli_with_error_catching():

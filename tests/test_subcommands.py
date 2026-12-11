@@ -52,6 +52,40 @@ def test_setup_command():
     assert result.ret_code == 0
 
 
+def test_version_flag_reports_current_version():
+    result = run_temci("--version")
+    assert temci.scripts.version.version in result.out
+
+
+def test_run_alias_benchmarks():
+    result = run_temci(
+        "run bla.yaml --runs 1 --discarded_runs 0", files={
+            "bla.yaml": [{"attributes": {"description": "yes"}, "run_config": {"run_cmd": "true"}}]})
+    runs = [r for r in result.yaml_contents["run_output.yaml"] if "attributes" in r]
+    assert len(runs) == 1
+
+
+def test_velcom_reporter_can_write_to_file():
+    result = run_temci("exec bla.yaml --runs 2 --discarded_runs 0", files={
+        "bla.yaml": [{"attributes": {"description": "v"}, "run_config": {"run_cmd": "true"}}]})
+    run_output = result.yaml_contents["run_output.yaml"]
+    result = run_temci("report run_output.yaml --reporter velcom --velcom_out velcom.json",
+                       files={"run_output.yaml": run_output})
+    assert result.ret_code == 0
+    assert "velcom.json" in result.file_contents
+    import json
+    data = json.loads(result.file_contents["velcom.json"])
+    assert data["v"]["etime"]["values"]
+
+
+def test_swapped_run_bounds_are_swapped_for_blocks_too():
+    # min_runs(20 default) > max_runs(4): the labels and the effective bounds must agree
+    result = run_temci("exec bla.yaml --discarded_runs 0 --max_runs 4 --no-shuffle", files={
+        "bla.yaml": [{"attributes": {"description": "s"}, "run_config": {"run_cmd": "true"}}]})
+    assert "Benchmark 4 to 20 times" in result.out
+    assert "Benchmark 20 to 4" not in result.out
+    runs = [r for r in result.yaml_contents["run_output.yaml"] if "attributes" in r]
+    assert 4 <= len(runs[0]["data"]["etime"]) <= 20
 def test_short_shell_direct_invocation():
     # 'short shell' benchmarks the shell driver once
     result = run_temci("short shell true")
