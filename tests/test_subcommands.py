@@ -93,14 +93,15 @@ def test_swapped_run_bounds_are_swapped_for_blocks_too():
 
 
 def test_block_max_below_global_min_clamps_labels():
-    # QA finding: a block with max_runs=2 next to the global min_runs=20 printed
-    # "Benchmark 20 to 2 times"; now the stricter bound wins
+    # QA finding: a block with max_runs=5 next to the global min_runs=20 printed
+    # "Benchmark 20 to 5 times"; now the block values override and stay consistent
     result = run_temci("exec bla.yaml --discarded_runs 0 --no-shuffle", files={
         "bla.yaml": [{"attributes": {"description": "c"},
-                      "run_config": {"run_cmd": "true", "min_runs": 1, "max_runs": 2}}]})
+                      "run_config": {"run_cmd": "true", "min_runs": 2, "max_runs": 5}}]})
     assert "20 to" not in result.out
+    assert "Benchmark 2 to 5 times" in result.out
     runs = [r for r in result.yaml_contents["run_output.yaml"] if "attributes" in r]
-    assert len(runs[0]["data"]["etime"]) == 2
+    assert 2 <= len(runs[0]["data"]["etime"]) <= 5
 def test_short_shell_direct_invocation():
     # 'short shell' benchmarks the shell driver once
     result = run_temci("short shell true")

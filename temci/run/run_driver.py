@@ -132,7 +132,8 @@ class RunProgramBlock:
             self.max_runs = min(self.max_runs, self.data["max_runs"])
         self.min_runs = get_for_tags("run/min_runs_per_tag", "run/min_runs", self.tags, max)
         if "min_runs" in self.data and self.data["min_runs"] > -1:
-            self.min_runs = max(self.min_runs, self.data["min_runs"])
+            # as documented: a block value overrides the global/tag default
+            self.min_runs = self.data["min_runs"]
         self.runs = get_for_tags("run/runs_per_tag", "run/runs", self.tags, max)
         if self.data.get("runs", -1) > -1:
             self.runs = self.data["runs"]
