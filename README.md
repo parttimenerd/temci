@@ -13,7 +13,7 @@ differ, and produces nice reports (console, HTML5, CSV, VelCom, CodeSpeed).
 
 ## Install
 
-Requires **Python >= 3.10**.
+Requires **Python >= 3.12** (CI gates on 3.12 and the latest stable Python).
 
 ```sh
 pip install temci   # or: uv tool install temci, or uvx temci ...
@@ -223,7 +223,7 @@ need a JVM or dump files for most cases:
 TEMCI_TEST_CMD=1 ./test.sh     # same, invoking temci as subprocess
 ```
 
-CI runs both modes on Linux and macOS with Python 3.10 to 3.13.
+CI runs both modes on Linux and macOS with Python 3.12 and the latest stable Python.
 
 ## License
 
