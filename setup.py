@@ -21,17 +21,22 @@ setup(
     packages=find_packages(),
     include_package_data=True,
     install_requires=[
-        'click',
-        'humanfriendly', 'pytimeparse',
-        'cpuset-py3',
-        'wcwidth',
-        'rainbow_logging_handler',
-        'tablib',
-        'pyyaml',
-        'seaborn', 'matplotlib', 'numpy', 'pandas', 'scipy',
-        'psutil'
+        # floors: newest stable releases of 2026 that still support python 3.10
+        # (numpy/pandas/scipy/pytimeparse have no 2026 release supporting 3.10;
+        #  the floors below are their newest 3.10-compatible stable versions)
+        'click>=8.5.1',
+        'humanfriendly>=10.1', 'pytimeparse>=1.1.8',
+        'cpuset-py3>=1.0.2',            # stalled project (2020); Linux-only cpuset support
+        'rainbow_logging_handler>=2.2.2',  # stalled project (2014); only used for colored logs
+        'tablib>=3.10.0',
+        'pyyaml>=6.0.4',
+        'seaborn>=0.13.2',              # no 2026 release; still used by the html2 reporter plots
+        'matplotlib>=3.10.9', 'numpy>=2.2.6', 'pandas>=2.3.3', 'scipy>=1.15.3',
+        'psutil>=7.2.2'
     ],
-    tests_require=['pytest'],
+    extras_require={
+        'test': ['pytest>=9.2.0'],
+    },
     license='GPLv3',
     platforms=['Linux', 'macOS'],
     classifiers=[
