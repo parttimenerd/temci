@@ -17,7 +17,7 @@ Coding Style
 ------------
 The code should use type annotations everywhere and use functionality of the `typecheck module <temci.utils.typecheck.html>`_
 whenever there is uncertainty over the type of a variable (e.g. when reading from a YAML file).
-The minimum supported Python version is 3.10; all code should run on Python 3.10 and above.
+The minimum supported Python version is 3.12; all code should run on Python 3.12 and above.
 
 Documentation
 -------------
