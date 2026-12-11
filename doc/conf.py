@@ -41,10 +41,50 @@ _IFRAME = """
     -webkit-transform-origin: 0 0; transform: scale(0.75); transform-origin: 0 0;"></iframe>
 """
 
-# preprocess README file
-with open(os.path.join(os.path.dirname(__file__), "../README.rst"), 'r') as f:
+# preprocess README file (README.md is the source, converted to a minimal
+# subset of reStructuredText for the Sphinx docs)
+def _readme_markdown_to_rst(md: str) -> str:
+    import re as _re
+    out = []
+    in_code = False
+    for raw in md.split("\n"):
+        if raw.startswith("```"):
+            if in_code:
+                in_code = False
+                out.append("")
+            else:
+                in_code = True
+                lang = raw[3:].strip()
+                lang = {"sh": "console", "bash": "console", "": "console"}.get(lang, lang)
+                out.append(".. code:: {}".format(lang))
+                out.append("")
+            continue
+        if in_code:
+            out.append("    " + raw if raw.strip() else "")
+            continue
+        heading = _re.match(r"^(#+) (.*)$", raw)
+        if heading:
+            level, text = len(heading.group(1)), heading.group(2)
+            marker = {1: "=", 2: "-", 3: "^"}.get(level, "^")
+            out.extend([text, marker * len(text), ""])
+            continue
+        if _re.match(r"^\[!\[.*\]\(.*\)\]\(.*\)$", raw):  # badge lines
+            continue
+        if raw.startswith("#"):  # yaml/python comments inside paragraphs
+            out.append("")
+            continue
+        raw = _re.sub(r"!\[(.*?)\]\((.*?)\)", r".. image:: \2", raw)
+        raw = _re.sub(r"(?<!`)`([^`]+)`(?!`)", r"``\1``", raw)
+        raw = _re.sub(r"\[!\[(.*?)\]\((.*?)\)\]\((.*?)\)", r"`image <\3>`__", raw)
+        raw = _re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"`\1 <\2>`__", raw)
+        raw = _re.sub(r"\*\*([^*]+)\*\*", r"*\1*", raw)
+        out.append(raw)
+    text = "\n".join(out)
+    return text.replace('https://temci.readthedocs.io/en/latest/', '').replace(_IMAGE, _IFRAME)
+
+with open(os.path.join(os.path.dirname(__file__), "../README.md"), 'r') as f:
     with open(os.path.join(os.path.dirname(__file__), "README_.rst"), 'w') as f2:
-        print(f.read().replace('https://temci.readthedocs.io/en/latest/', '').replace(_IMAGE, _IFRAME), file=f2)
+        print(_readme_markdown_to_rst(f.read()), file=f2)
 
 
 

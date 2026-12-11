@@ -6,7 +6,7 @@ import temci.scripts.version as version
 
 here = path.abspath(path.dirname(__file__))
 
-with open(path.join(here, 'README.rst'), encoding='utf-8') as f:
+with open(path.join(here, 'README.md'), encoding='utf-8') as f:
     long_description = f.read()
 
 setup(
@@ -15,6 +15,7 @@ setup(
     author_email="me@mostlynerdless.de",
     description='Advanced benchmarking tool',
     long_description=long_description,
+    long_description_content_type='text/markdown',
     url="https://github.com/parttimenerd/temci",
     version=version.version,
     python_requires='>=3.10',
