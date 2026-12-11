@@ -61,7 +61,7 @@ $ temci short exec \
     -d "json.dumps"   "python3 -c 'import json; json.dumps(list(range(1_000_000)))'" \
     -d "pickle.dumps" "python3 -c 'import pickle; pickle.dumps(list(range(1_000_000)))'" \
     --runs 10
-Make the 1 discarded benchmarks
+Make the 1 discarded benchmark
 Discarded benchmark 1 out of 1
 Benchmark 1 out of 10
 ... # [trimmed: Benchmarks 2..9]
@@ -153,7 +153,7 @@ Generate the 42 MB test payload and run `temci run bench.yaml`:
 ```sh
 $ python3 -c 'open("logs.jsonl", "w").writelines(f"{{\"id\": {i}, \"user\": \"user_{i%997}\", \"event\": \"click\", \"latency_ms\": {(i*37)%500}}}\n" for i in range(600_000))'
 $ temci run bench.yaml
-Make the 1 discarded benchmarks
+Make the 1 discarded benchmark
 Discarded benchmark 1 out of 1
 Benchmark 1 out of 4 to 15
 ... # [trimmed: Benchmarks 2..6]
@@ -211,7 +211,7 @@ $ temci short exec \
     -d "zstd -3" "zstd -3 -c logs.jsonl > /dev/null" \
     -d "gzip -6" "gzip -6 -c logs.jsonl > /dev/null" \
     --runs 10 --cpuset_parallel 2
-Make the 1 discarded benchmarks
+Make the 1 discarded benchmark
 Discarded benchmark 1 out of 1
 [2026-12-11 16:43:01,928] Using 2 parallel processes to benchmark.
 Benchmark 1 out of 10
@@ -302,7 +302,7 @@ pip install "temci @ git+https://github.com/parttimenerd/temci"
 ```
 
 > [!NOTE]
-> PyPI currently serves `0.8.5` from before the December 2026 revival. Until the `0.8.6` release upload lands on PyPI, install from git as shown above to get Python 3.12+ support, `temci run` / `temci init example`, per-block `max_block_time`, `target_standard_error`, and parallel runner fixes. Once `0.8.6` is live on PyPI, install via `uv tool install "temci>=0.8.6"` or `pip install "temci>=0.8.6"`.
+> PyPI still serves the pre-revival `0.8.5`. Until it is yanked in the PyPI admin UI, `pip install temci` resolves to that old build (semver-wise `0.8.5 > 0.8.0`), so install the revived release from git as shown above — or grab the wheel from the [GitHub release](https://github.com/parttimenerd/temci/releases) and `pip install temci==0.8.0` once it is uploaded to PyPI. The git/wheel build carries Python 3.12+ support, `temci run` / `temci init example`, per-block `max_block_time`, `target_standard_error`, and parallel runner fixes.
 
 ### Platform support
 
