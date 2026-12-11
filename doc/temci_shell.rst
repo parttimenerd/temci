@@ -12,14 +12,9 @@ via:
 
     temci short shell ./bench.sh
 
-The launched shell is interactive:
-
-.. code:: sh
-
-    > temci short shell
-    >> echo 1
-    1
-
+The session is not an interactive terminal: commands are passed as arguments to
+``temci short shell`` or via an input file to ``temci shell``, executed as one shell session,
+and their runtime is measured.
 
 ``temci shell`` accepts an input file as its argument which has the following structure
 (see `ShellRunDriver <temci.run.html#temci.run.run_driver.ShellRunDriver>`_:

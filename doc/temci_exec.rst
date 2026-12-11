@@ -13,8 +13,9 @@ run drivers
 :ref:`plugins <Plugins>`
     to setup up the benchmarking environment
 
-Currently only one run driver is implemented, the `exec` run driver that supports benchmarking programs
-executed in a shell.
+Temci ships two run drivers: the `exec` run driver, which benchmarks programs executed in a shell,
+and the `shell` run driver, which benchmarks commands run inside a temci-controlled shell session
+(see :doc:`temci_shell`).
 
 The benchmarking process produces a YAML file with the benchmarking results.
 

@@ -29,6 +29,18 @@ def test_baseline_report_uses_the_baseline_block_and_complement_pvalue():
     assert any("confidence =  100%" in l for l in conf_lines), conf_lines
 
 
+def test_baseline_pattern_with_regex_metacharacters_issue_153_followup():
+    # QA bug (README writer, second report): the baseline pattern was passed as a
+    # bare str to filter_runs, so blocks not matching it were compared against
+    # single characters -> re.error for patterns like "fast (v1)"
+    result = run_temci(
+        'report r.yaml --console_baseline "fast (v1)" --properties etime',
+        files={"r.yaml": [
+            {"attributes": {"description": "fast (v1)"}, "data": {"etime": [1.0, 1.1, 0.9, 1.0]}},
+            {"attributes": {"description": "slow (v1)"}, "data": {"etime": [5.0, 5.2, 4.8, 5.0]}},
+            {"property_descriptions": {"etime": "elapsed"}}]})
+    assert result.ret_code == 0, result.out
+    assert "with baseline fast (v1)" in result.out
 def test_csv_reporter_shows_measurements_by_default():
     # QA finding (#154): the default columns were just the descriptions
     run = run_temci("exec bla.yaml --runs 2 --discarded_runs 0", files={

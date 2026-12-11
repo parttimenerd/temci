@@ -139,7 +139,7 @@ class ConsoleReporter(AbstractReporter):
 
         with_tester_results = with_tester_results and self.misc["with_tester_results"]
 
-        baselines = filter_runs(self.stats_helper.runs, self.misc["baseline"]) if self.misc["baseline"] else []
+        baselines = filter_runs(self.stats_helper.runs, [self.misc["baseline"]]) if self.misc["baseline"] else []
 
         def string_printer(line: str, **args):
             output[0] += str(line) + "\n"
