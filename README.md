@@ -39,8 +39,6 @@ Unequal program blocks
 
 Memory footprint (`max_res_set`) is statistically indistinguishable (`Equal`), while wall time (`etime`) and user CPU time (`utime`) regressed by `32.84%` and `50.00%` at `100%` confidence (`Unequal`).
 
----
-
 ## 30 seconds to your first measurement
 
 Compare any two shell commands directly with `temci short exec` — no configuration file required:
@@ -57,16 +55,12 @@ Benchmark 1 out of 10
 Benchmark 10 out of 10
 Report for single runs
 json.dumps           (   10 single benchmarks)
-	 avg_mem_usage mean =           0.000, deviation =         0.0
-	 avg_res_set   mean =           0.000, deviation =         0.0
 	 etime         mean =     (71).(000)m, deviation =    4.22535%
 	 max_res_set   mean =       63.44960k, deviation =    0.15096%
 	 stime         mean =       10.00000m, deviation =    0.00000%
 	 utime         mean =         50.000m, deviation =    0.00000%
-
+... # [trimmed: zero avg_mem_usage/avg_res_set lines]
 pickle.dumps         (   10 single benchmarks)
-	 avg_mem_usage mean =           0.000, deviation =         0.0
-	 avg_res_set   mean =           0.000, deviation =         0.0
 	 etime         mean =     5(5).(000)m, deviation =   27.27273%
 	 max_res_set   mean =       60.70720k, deviation =    0.16451%
 	 stime         mean =     1(1).(000)m, deviation =   27.27273%
@@ -106,8 +100,6 @@ $ temci run example.yaml
 * **SI prefixes and significant-digit parentheses**: `m` = milli (`10^-3`), `k` = kilo (`10^3`), `M` = mega (`10^6`). Digits inside parentheses lie within the order of magnitude of `2 * std_dev`: `12.9(40)` means `12.9` is stable across runs while the hundredths digit fluctuates, and `deviation` is relative (`std_dev / mean`).
 * **`Equal` / `Unequal` / `Uncertain`**: temci tests every pair of blocks (`t`-test by default; `--tester ks` or `anderson` also supported) against `stats.uncertainty_range` (`0.05` to `0.15` by default). Pairs with `p < 0.05` are **Unequal**, `p > 0.15` are **Equal**, and anything in between is **Uncertain** (more runs needed).
 * **`speed up`**: for a pair `A ⟷ B`, computed as `(mean(A) - mean(B)) / mean(A)`. A positive value (`+22.54%`) means `B` is faster/smaller than `A`; a negative value (`-32.84%`) means `B` is slower/larger than `A` (a regression when `A` is your baseline).
-
----
 
 ## A real benchmark: adaptive SEM stopping, timeouts, and custom metrics
 
@@ -151,25 +143,17 @@ $ temci run bench.yaml
 Make the 1 discarded benchmarks
 Discarded benchmark 1 out of 1
 Benchmark 1 out of 4 to 15
-Benchmark 2 out of 4 to 15
-Benchmark 3 out of 4 to 15
-Benchmark 4 out of 4 to 15
-Benchmark 5 out of 4 to 15
-Benchmark 6 out of 4 to 15
+... # [trimmed: Benchmarks 2..6]
 Benchmark 7 out of 4 to 15
 Report for single runs
 gzip -6 (default)    (    7 single benchmarks)
-	 avg_mem_usage    mean =           0.000, deviation =         0.0
-	 avg_res_set      mean =           0.000, deviation =         0.0
 	 compressed_bytes mean =          4.535M, deviation =    0.00000%
 	 etime            mean =    1(62).(857)m, deviation =    2.77393%
 	 max_res_set      mean =        2.37943k, deviation =    0.30377%
 	 stime            mean =      (7).(143)m, deviation =   63.24555%
 	 utime            mean =        140.000m, deviation =    0.00000%
-
+... # [trimmed: zero avg_mem_usage/avg_res_set lines]
 gzip -1 (fast)       (    4 single benchmarks)
-	 avg_mem_usage    mean =           0.000, deviation =         0.0
-	 avg_res_set      mean =           0.000, deviation =         0.0
 	 compressed_bytes mean =          5.278M, deviation =    0.00000%
 	 etime            mean =         80.000m, deviation =    0.00000%
 	 max_res_set      mean =        2.38400k, deviation =    0.47457%
@@ -198,8 +182,6 @@ Unequal program blocks
 ```
 
 The trade-off is quantified in one view: `gzip -1` cuts wall time by **50.88%** (`162.9 ms` → `80.0 ms`), keeps RSS unchanged (`Equal`), and increases compressed output size by **16.38%** (`4.535 MB` → `5.278 MB`, reported as `-16.38%` because lower is better).
-
----
 
 ## Why temci feels good in practice
 
@@ -300,8 +282,6 @@ Drop it into a GitHub Actions workflow to gate PRs (temci exits `0` on success, 
   sudo temci short shell --preset usable   # open an interactive shell inside the tuned environment
   ```
 
----
-
 ## Install
 
 Requires **Python >= 3.12**.
@@ -326,8 +306,6 @@ pip install "temci @ git+https://github.com/parttimenerd/temci"
 ```sh
 . `temci_completion bash`   # or: . `temci_completion zsh`
 ```
-
----
 
 ## Documentation, contributing, and license
 
