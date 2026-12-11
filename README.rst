@@ -15,7 +15,13 @@ An advanced benchmarking tool written in Python 3 that supports
 `setting up an environment for benchmarking <https://temci.readthedocs.io/en/latest/temci_exec.html#plugins>`_
 and the generation of `visually appealing reports <http://mostlynerdless.de/files/report_readme/report.html>`_.
 
-It runs on Linux systems and (rudimentarily) on macOS.
+It runs on Linux and macOS. Linux provides the full benchmarking environment,
+including cpuset-based CPU pinning and other plugins that require ``/proc`` or
+``/sys``. On macOS, benchmarking, execution, and reporting work with graceful
+degradation: Linux-only CPU pinning and system-tuning plugins are disabled with
+a warning. Parallel benchmarking without cpuset pinning remains available.
+Install GNU time (for example with ``brew install gnu-time``) for the default
+time runner. Windows is not supported.
 
 Why should you use temci?
 -------------------------
@@ -116,7 +122,7 @@ The simplest way is to use the `Nix package manager <https://nixos.org/nix/>`_, 
 
           nix-env -f https://github.com/parttimenerd/temci/archive/master.tar.gz -i
 
-Using pip requiring at least Python 3.6:
+Using pip requiring at least Python 3.10:
 
 .. code:: sh
 
