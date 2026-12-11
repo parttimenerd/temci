@@ -17,7 +17,7 @@ setup(
     long_description=long_description,
     url="https://github.com/parttimenerd/temci",
     version=version.version,
-    python_requires='>=3.10',
+    python_requires='>=3.12',
     packages=find_packages(),
     include_package_data=True,
     install_requires=[
@@ -40,8 +40,6 @@ setup(
     license='GPLv3',
     platforms=['Linux', 'macOS'],
     classifiers=[
-        "Programming Language :: Python :: 3.10",
-        "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
         "Programming Language :: Python :: 3.13",
         "Programming Language :: Python :: 3 :: Only",

@@ -14,10 +14,10 @@ def _setup_keyword(name: str):
     raise AssertionError("setup() has no {!r} keyword".format(name))
 
 
-def test_python_310_install_has_no_fn_dependency_issue_142():
-    """The dormant fn dependency breaks installation on Python 3.10+."""
+def test_install_has_no_fn_dependency_issue_142():
+    """The dormant fn dependency breaks installation on modern Pythons."""
     assert "fn" not in _setup_keyword("install_requires")
 
 
 def test_python_requirements():
-    assert _setup_keyword("python_requires") == ">=3.10"
+    assert _setup_keyword("python_requires") == ">=3.12"
