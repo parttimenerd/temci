@@ -432,6 +432,29 @@ class CmdOptionList:
         return "\n".join([format_option(x) for x in self.options])
 
 
+def dedup_options(options: t.List['CmdOption']) -> t.List['CmdOption']:
+    """
+    Keeps at most one CmdOption per option name.
+    Options that take a value win over flag-like options with the same name,
+    otherwise the first option wins. This prevents that e.g. the boolean
+    activation flag of the 'discarded_runs' run driver plugin shadows the
+    integer 'run/discarded_runs' command line option (issue #94).
+
+    :param options: sorted list of cmd options
+    :return: list with duplicate option names removed
+    """
+    ret = []  # type: t.List[CmdOption]
+    indices = {}  # type: t.Dict[str, int]
+    for opt in options:
+        idx = indices.get(opt.option_name)
+        if idx is None:
+            indices[opt.option_name] = len(ret)
+            ret.append(opt)
+        elif not opt.is_flag and ret[idx].is_flag:
+            ret[idx] = opt
+    return ret
+
+
 def cmd_option(option: t.Union[CmdOption, CmdOptionList], name_prefix: str = None,
                validate: bool = None) \
         -> t.Callable[[t.Callable], t.Callable]:
@@ -465,7 +488,7 @@ def cmd_option(option: t.Union[CmdOption, CmdOptionList], name_prefix: str = Non
         module = f.__module__
         doc = f.__doc__
         qname = f.__qualname__
-        for i, opt in enumerate(sorted(option.options)):
+        for i, opt in enumerate(dedup_options(sorted(option.options))):
             validate = None
             if isinstance(opt, CmdOption) and i == 0:
                 validate = True

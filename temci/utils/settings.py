@@ -534,6 +534,9 @@ class Settings(metaclass=Singleton):
         path = key.split("/") if isinstance(key, str) else key
         tmp_type = self.type_scheme
         for subkey in path[:-1]:
+            if not isinstance(tmp_type, Dict):
+                # cannot descend into non-dict type schemes (e.g. Any); such a path is not obsolete
+                return None
             if tmp_type.is_obsolete(subkey):
                 return tmp_type.obsoleteness_reason(subkey)
             if subkey not in tmp_type:
@@ -542,7 +545,7 @@ class Settings(metaclass=Singleton):
                 return tmp_type[subkey]
             tmp_type = tmp_type[subkey]
         if path[-1] in tmp_type and isinstance(tmp_type[path[-1]], Obsolete):
-            return tmp_type[subkey]
+            return tmp_type[path[-1]]
         return None
 
     def apply_override_actions(self):

@@ -4,7 +4,7 @@ import re
 import shutil
 import subprocess, os, time
 from temci.utils.settings import Settings, SettingsError
-from temci.utils.util import has_root_privileges
+from temci.utils.util import has_root_privileges, on_apple_os
 from temci.utils.typecheck import *
 import typing as t
 
@@ -42,7 +42,9 @@ class CPUSet:
         :raises EnvironmentError: if the environment can't be setup properly (e.g. no root privileges)
         """
         # self.bench_set = "bench.set"
-        self.active = active and has_root_privileges()  # type: bool
+        apple_os = on_apple_os()
+        root_privileges = has_root_privileges()
+        self.active = active and root_privileges and not apple_os  # type: bool
         """ Are cpu sets actually used? """
         self.base_core_number = Settings().default(base_core_number, "run/cpuset/base_core_number")  # type: int
         """ Number of cpu cores for the base (remaining part of the) system """
@@ -50,7 +52,7 @@ class CPUSet:
         """ 0: benchmark sequential, > 0: benchmark parallel with n instances, -1: determine n automatically """
         self.sub_core_number = Settings().default(sub_core_number, "run/cpuset/sub_core_number")  # type: int
         """ Number of cpu cores per parallel running program """
-        self.av_cores = len(self._cpus_of_set("")) if active else multiprocessing.cpu_count()  # type: int
+        self.av_cores = len(self._cpus_of_set("")) if self.active else multiprocessing.cpu_count()  # type: int
         """ Number of available cpu cores """
         self.parallel_number = 0  # type: int
         """ Number of used parallel instances, zero if the benchmarking is done sequentially """
@@ -67,9 +69,12 @@ class CPUSet:
                     raise ValueError("Invalid values for base_core_number and sub_core_number "
                                      "on system with just {} cores. Note: The benchmark controller "
                                      "needs a cpuset too.".format(self.av_cores))
-            self.base_core_number = self.av_cores - self.sub_core_number * self.parallel_number - 1
+            self.base_core_number = self.av_cores - self.sub_core_number * self.parallel_number \
+                                    - (0 if self.temci_in_base_set else 1)
         if not self.active:
-            if active and not has_root_privileges():
+            if active and apple_os:
+                logging.warning("CPUSet pinning is not supported on macOS; continuing without CPU pinning.")
+            elif active and not root_privileges:
                 logging.warning("CPUSet functionality is disabled because root privileges are missing.")
             return
         logging.info("Initialize CPUSet")
@@ -164,7 +169,8 @@ class CPUSet:
         if self.parallel == 0:  # just use all available cores, as the benchmarked program also runs in it
             self._create_cpuset(CONTROLLER_SUB_BENCH_SET, self._get_av_cpus()[self.base_core_number:self.av_cores])
         else:
-            self._create_cpuset(CONTROLLER_SUB_BENCH_SET, self._get_av_cpus()[self.base_core_number:1])
+            self._create_cpuset(CONTROLLER_SUB_BENCH_SET,
+                                self._get_av_cpus()[self.base_core_number:self.base_core_number + 1])
         self._move_process_to_set(NEW_ROOT_SET if self.temci_in_base_set else CONTROLLER_SUB_BENCH_SET)
         for i in range(0, self.parallel_number):
             start = self.base_core_number + (0 if self.temci_in_base_set else 1) + (i * self.sub_core_number)
@@ -183,7 +189,7 @@ class CPUSet:
             elif "," in arr[1]:
                 return list(map(int, arr[1].split(",")))
             else:
-                return int(arr[1])
+                return [int(arr[1])]
         return None
 
     def _get_av_cpus(self) -> t.List[int]:
@@ -201,7 +207,7 @@ class CPUSet:
 
     def _delete_set(self, name: str):
         """ Delete the set with the given name """
-        self._cset("set -r --force -d %s" % NEW_ROOT_SET)
+        self._cset("set -r --force -d %s" % name)
 
     def _move_all_to_new_root(self, name: str = 'root', _count: int = 100):
         """
