@@ -239,11 +239,12 @@ class ConsoleReporter(AbstractReporter):
                 assert isinstance(block, RunData)
                 self._report_block(block, print_func, baselines, descr_size)
         if self.misc["baseline_position"] in ["after", "both", "instead"]:
-            for baseline in baselines:
-                if baseline == block:
-                    continue
-                self._report_block_with_baseline(block, print_func, baseline, descr_size)
-                print_func("")
+            for block in blocks:
+                for baseline in baselines:
+                    if baseline == block:
+                        continue
+                    self._report_block_with_baseline(block, print_func, baseline, descr_size)
+                    print_func("")
 
     def _report_block(self, block: RunData, print_func: t.Callable[[str], None],
                       baselines: t.List[RunData], descr_size: int):

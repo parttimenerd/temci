@@ -172,4 +172,15 @@ class AndersonTester(Tester):
     name = "anderson"
 
     def _test_impl(self, data1: t.List[Number], data2: t.List[Number]) -> float:
-        return max(st.anderson_ksamp([data1, data2])[-1], 1)
+        try:
+            sl = st.anderson_ksamp([data1, data2])[-1]
+        except ValueError:
+            # anderson_ksamp is undefined for degenerate samples (fewer than two
+            # distinct observations overall, e.g. two constant blocks) — report it
+            # as nan ("cannot tell"), which the reports render as placeholder and
+            # is_uncertain() already treats as uncertain.
+            return float("nan")
+        # modern scipy returns a [0, 1] p-value (older versions returned a clamped
+        # percent); clamp defensively and drop the old max(..., 1) which — on the
+        # [0, 1] scale — made every comparison come out as "equal".
+        return min(max(float(sl), 0.0), 1.0)

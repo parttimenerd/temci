@@ -184,6 +184,50 @@ def test_baseline_pattern_exact_match_with_regex_special_chars():
     assert "with baseline weird (name" in out
 
 
+def test_console_baseline_positions():
+    """Every --console_baseline_position must work; 'instead' crashed with UnboundLocalError (bug hunt)."""
+    files = {"in.yaml": [
+        {"attributes": {"description": "XYZ"}, "data": {"p": [1, 2, 3]}},
+        {"attributes": {"description": "base"}, "data": {"p": [2, 3, 4]}}
+    ]}
+    for pos, expect_normal, expect_baseline in [("each", True, True), ("after", True, True),
+                                                ("both", True, True), ("instead", False, True)]:
+        out = run_temci("report in.yaml --console_baseline base --console_baseline_position {}".format(pos),
+                        files=files).out
+        assert "with baseline" in out, pos
+        assert ("single benchmarks" in out) == expect_normal, pos
+        if pos == "instead":
+            assert "XYZ" in out and "Report for" in out
+        if pos == "after":
+            # the comparison covers every non-baseline block, after the cluster
+            assert out.count("with baseline") == 1, pos
+        if pos == "both":
+            # "both": after each block and after the cluster → twice
+            assert out.count("with baseline") == 2, pos
+
+
+def test_anderson_tester_sanity():
+    """
+    --tester anderson must produce sane verdicts: it previously forced every
+    comparison to 'equal' (max(p, 1) on scipy's [0,1] scale) and crashed with a
+    ValueError traceback on degenerate (constant) samples.
+    """
+    files = {"in.yaml": [
+        {"attributes": {"description": "XYZ"}, "data": {"p": [1, 2, 3], "q": [1, 2, 3]}},
+        {"attributes": {"description": "base"}, "data": {"p": [2, 3, 4], "q": [4, 5, 6]}}
+    ]}
+    out = run_temci("report in.yaml --tester anderson", files=files).out
+    assert "Unequal program blocks" in out
+    # identical constant blocks: uncertain placeholder, no crash
+    files2 = {"in.yaml": [
+        {"attributes": {"description": "X"}, "data": {"a": [1, 1, 1]}},
+        {"attributes": {"description": "base"}, "data": {"a": [1, 1, 1]}}
+    ]}
+    out2 = run_temci("report in.yaml --tester anderson", files=files2).out
+    assert "Traceback" not in out2
+    assert "Uncertain program blocks" in out2
+
+
 def test_properties_filter_no_match_and_invalid_regex(caplog):
     """
     A --properties filter that matches nothing (or is not a valid regex) must fail
