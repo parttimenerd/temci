@@ -37,7 +37,20 @@ Unequal program blocks
 		 utime       confidence =  100%, speed up =    -50.00%
 ```
 
-Memory footprint (`max_res_set`) is statistically indistinguishable (`Equal`), while wall time (`etime`) and user CPU time (`utime`) regressed by `32.84%` and `50.00%` at `100%` confidence (`Unequal`).
+Memory footprint (`max_res_set`) is statistically indistinguishable (`Equal`), while wall time (`etime`) and user CPU time (`utime`) regressed by `32.84%` and `50.00%` at `100%` confidence (`Unequal`). Notice **`6(7).(000)m`**: temci automatically wraps digits within the `±2σ` noise floor in parentheses (`67 ms` mean, where the `(7)` digit already fluctuates across runs).
+
+To see every property as a ratio against a chosen baseline (plus the geometric mean across properties), pass `--console_baseline`:
+
+```sh
+$ temci report --properties "etime|utime|max_res_set" --console_baseline "sha256"
+... # [trimmed: Report for single runs]
+sha512               (   10) with baseline sha256               (   10)
+	 etime       mean =      131.14754%, confidence =  100%, dev =    0.00000%,    4.91803%
+	 max_res_set mean =       99.(961)%, confidence =   46%, dev =    0.10357%,    0.11397%
+	 utime       mean =      150.00000%, confidence =  100%, dev =    0.00000%,    0.00000%
+geometric mean of relative mean =        125.284%, std dev =        118.390%
+... # [trimmed: Equal / Unequal program blocks]
+```
 
 ## 30 seconds to your first measurement
 
@@ -97,8 +110,8 @@ $ temci run example.yaml
 | `avg_mem_usage` / `avg_res_set` | Average total and resident memory usage (kilobytes) |
 | `__ov-time` | Measurement wrapper overhead (recorded in `run_output.yaml`, hidden in reports by default) |
 
-* **SI prefixes and significant-digit parentheses**: `m` = milli (`10^-3`), `k` = kilo (`10^3`), `M` = mega (`10^6`). Digits inside parentheses lie within the order of magnitude of `2 * std_dev`: `12.9(40)` means `12.9` is stable across runs while the hundredths digit fluctuates, and `deviation` is relative (`std_dev / mean`).
-* **`Equal` / `Unequal` / `Uncertain`**: temci tests every pair of blocks (`t`-test by default; `--tester ks` or `anderson` also supported) against `stats.uncertainty_range` (`0.05` to `0.15` by default). Pairs with `p < 0.05` are **Unequal**, `p > 0.15` are **Equal**, and anything in between is **Uncertain** (more runs needed).
+* **SI prefixes and significant-digit parentheses**: `m` = milli (`10^-3`), `k` = kilo (`10^3`), `M` = mega (`10^6`). Digits inside parentheses lie within the order of magnitude of `2 * std_dev` (`12.9(40)` means `12.9` is stable across runs while the hundredths digit fluctuates; `temci format 123456 1234` formats raw numbers the same way).
+* **Statistical testers and explicit uncertainty band**: temci tests every pair of blocks with Student's/Welch's `t`-test by default (`--tester t`), or Kolmogorov-Smirnov (`--tester ks`) / Anderson-Darling (`--tester anderson`), against `--uncertainty_range 0.05 0.15`. Pairs with `p < 0.05` land in **`Unequal program blocks`**, `p > 0.15` in **`Equal program blocks`**, and `0.05 <= p <= 0.15` in **`Uncertain program blocks`** (an explicit "no conclusion yet — run more samples" verdict).
 * **`speed up`**: for a pair `A ⟷ B`, computed as `(mean(A) - mean(B)) / mean(A)`. A positive value (`+22.54%`) means `B` is faster/smaller than `A`; a negative value (`-32.84%`) means `B` is slower/larger than `A` (a regression when `A` is your baseline).
 
 ## A real benchmark: adaptive SEM stopping, timeouts, and custom metrics
@@ -186,14 +199,10 @@ The trade-off is quantified in one view: `gzip -1` cuts wall time by **50.88%** 
 ## Why temci feels good in practice
 
 ### Discarded warm-up runs and randomized execution
-By default, temci runs **1 discarded warm-up iteration** per block (`--discarded_runs 1`) before recording data and **shuffles block execution order** (`--shuffle`) in every round so cold caches and background drift do not bias one candidate.
+By default, temci runs **1 discarded warm-up iteration** per block (`--discarded_runs 1`) before recording data and **shuffles block execution order** (`--shuffle`) in every round so cold caches and background drift do not bias one candidate (pass `--no-shuffle` when you need deterministic execution order; use `--watch` for a live-updating console report while runs progress).
 
 ### Linux cpuset isolation and parallel execution
-On Linux with root privileges, `--preset usable` activates environment-stabilizing plugins (`cpuset`, `cpu_governor`, `disable_swap`, `sync`, `nice`, `disable_aslr`, `disable_ht`, `disable_turbo_boost`) — moving the rest of the OS onto a base cpuset, pinning the benchmark to dedicated cores, and restoring the system on teardown:
-
-```sh
-sudo temci short exec "./my_binary --bench" --runs 20 --preset usable
-```
+On Linux with root privileges, `--preset usable` activates environment-stabilizing plugins (`cpuset`, `cpu_governor`, `disable_swap`, `sync`, `nice`, `disable_aslr`, `disable_ht`, `disable_turbo_boost`) — moving the rest of the OS onto a base cpuset, pinning the benchmark to dedicated cores, and restoring the system on teardown (`sudo temci short exec "./my_binary --bench" --runs 20 --preset usable`). Without root or on macOS, temci continues cleanly with an explicit warning (`The following plugins are disabled because they need root privileges (consider using --sudo): cpuset` or `CPUSet pinning is not supported on macOS; continuing without CPU pinning.`).
 
 On multi-core machines, benchmark blocks concurrently across worker processes with `--cpuset_parallel N` (or `-1` to size automatically across cores; real run on a 128-CPU Ubuntu machine):
 
@@ -272,13 +281,13 @@ Drop it into a GitHub Actions workflow to gate PRs (temci exits `0` on success, 
     temci report --reporter velcom --velcom_out ci-results.json
 ```
 
-### Other runners and environment helpers
-* **`runner: perf_stat`** (Linux): sample hardware counters via `perf stat` (`--runner perf_stat`).
-* **Config templates and tuned shell**:
+### Other runners and self-documenting config helpers
+* **Runners (`--runner` / `run_config.runner`)**: beyond `time` (default GNU `time`) and `output` (YAML stdout), temci ships `rusage` (`getrusage(2)` C helper built via `temci setup`), `perf_stat` (Linux `perf stat` hardware counters), and `spec` / `spec.py` (extracts values from SPEC-style YAML result files via `get(".path")` expressions — see [`examples/spec_like.exec.yaml`](examples/spec_like.exec.yaml)).
+* **Self-documenting config generators and tuned shell**:
   ```sh
   temci init example                       # write a runnable example.yaml
-  temci init run_config                    # write a commented input.exec.yaml template
-  temci init settings                      # write a commented settings.yaml template
+  temci init run_config                    # write a commented run_config.yaml template
+  temci init settings                      # dump live defaults into a commented temci.yaml
   sudo temci short shell --preset usable   # open an interactive shell inside the tuned environment
   ```
 
