@@ -88,8 +88,20 @@ def filter_runs(blocks: t.List[t.Union['RunProgramBlock','RunData']], included: 
         return arr
 
     def match(block):
-        return ["all"] == included or any(p in included or any(re.fullmatch(i, p) for i in included)
-                                          for p in parts(block))
+        if ["all"] == included:
+            return True
+        for p in parts(block):
+            if p in included:
+                return True
+            for i in included:
+                try:
+                    if re.fullmatch(i, p):
+                        return True
+                except re.error:
+                    # an invalid regex can still match by exact description;
+                    # never let a re.error traceback escape a filter call
+                    continue
+        return False
     l = [block for block in blocks if match(block)]
     for i, x in enumerate(l):
         if isinstance(x, RunProgramBlock):

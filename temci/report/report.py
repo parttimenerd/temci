@@ -158,6 +158,12 @@ class ConsoleReporter(AbstractReporter):
         with_tester_results = with_tester_results and self.misc["with_tester_results"]
 
         baselines = filter_runs(self.stats_helper.runs, [self.misc["baseline"]]) if self.misc["baseline"] else []
+        if self.misc["baseline"] and not baselines:
+            # a typo'd baseline pattern must not silently produce a report without baselines
+            logging.error("No benchmark block matches the baseline pattern '{}'. Available blocks: {}".format(
+                self.misc["baseline"],
+                ", ".join(sorted({r.description() for r in self.stats_helper.runs})) or "none"))
+            sys.exit(255)  # ErrorCode.TEMCI_ERROR
 
         def string_printer(line: str, **args):
             output[0] += str(line) + "\n"
@@ -1908,7 +1914,7 @@ def _parse_csv_reporter_specs(specs: t.List[str]) -> t.List[t.Tuple[str, str, t.
 
 
 def _parse_csv_reporter_spec(spec: str) -> t.List[t.Tuple[str, str, t.Set[str]]]:
-    return list(map(_parse_csv_reporter_spec_single, spec.split(",")))
+    return list(map(_parse_csv_reporter_spec_single, filter(lambda x: x.strip() != "", spec.split(","))))
 
 
 def _parse_csv_reporter_spec_single(spec: str) -> t.Tuple[str, str, t.Set[str]]:
@@ -1918,7 +1924,7 @@ def _parse_csv_reporter_spec_single(spec: str) -> t.Tuple[str, str, t.Set[str]]:
     parts = spec.strip().split("[")
     if len(parts) == 1 and parts[0] != "":
         return parts[0], ""
-    if len(parts[1]) < 2 or "]" not in parts[1]:
+    if len(parts) < 2 or len(parts[1]) < 2 or "]" not in parts[1]:
         error()
     prop, opt = (parts[1][:-1] + "|").split("|")[0:2]
     if parts[1][:-1].split("|")[0] not in valid_csv_reporter_modifiers or \
@@ -1989,6 +1995,11 @@ class CSVReporter(AbstractReporter):
                 specs.extend(_parse_csv_reporter_specs(["{}[mean]".format(prop) for prop in props]))
             else:
                 specs.extend(_parse_csv_reporter_spec(spec))
+        if len(specs) == 0:
+            # e.g. --csv_columns '' — print a clean error instead of an empty CSV
+            logging.error("The CSV report got no valid column specs. "
+                          "Leave --csv_columns unset for the default columns ('description' and 'all').")
+            sys.exit(255)  # ErrorCode.TEMCI_ERROR
         return specs
 
     def _row(self, single: Single, specs: t.List[t.Tuple[str, str, t.List[str]]]) -> t.List[t.Union[str, int, float]]:
@@ -1996,10 +2007,18 @@ class CSVReporter(AbstractReporter):
 
     def _column(self, single: Single, spec: t.Tuple[str, str]) -> t.Union[str, int, float]:
         if spec[1] == "":
+            if spec[0] not in single.attributes:
+                logging.error("No attribute '{}' in the benchmark blocks; available attributes: {}"
+                              .format(spec[0], ", ".join(sorted(single.attributes.keys())) or "none"))
+                sys.exit(255)  # ErrorCode.TEMCI_ERROR
             return single.attributes[spec[0]]
         long_prop = self.to_long_prop_dict[spec[0]] if spec[0] in self.to_long_prop_dict else spec[0]
         if long_prop is None or long_prop not in single.properties:
-            raise SyntaxError("No such property {}".format(long_prop))
+            # a property typo in --csv_columns is a user error, not an internal SyntaxError
+            logging.error("No such property '{}' for the CSV report; available properties of '{}': {}"
+                          .format(spec[0], single.description(),
+                                  ", ".join(sorted(single.properties.keys())) or "none"))
+            sys.exit(255)  # ErrorCode.TEMCI_ERROR
         return self._column_property(single.properties[long_prop], spec[1], spec[2])
 
     def _column_property(self, single: SingleProperty, modifier: str, opts: t.List[str],

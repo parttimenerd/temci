@@ -124,6 +124,105 @@ def test_console_baseline_zero_variance():
     assert "nan" not in out.lower()
 
 
+def test_console_baseline_no_match(caplog):
+    """A baseline pattern that matches no block must fail loudly, not silently omit the baseline section."""
+    import logging as _logging
+    with caplog.at_level(_logging.ERROR):
+        res = run_temci(r"report in.yaml --console_baseline nosuch", files={
+            "in.yaml": [
+                {
+                    "attributes": {"description": "XYZ"},
+                    "data": {"p": [1]}
+                },
+                {
+                    "attributes": {"description": "base"},
+                    "data": {"p": [1]}
+                }
+            ]
+        }, expect_success=False)
+    combined = res.out + res.err + caplog.text
+    assert res.ret_code == 255, repr(res)
+    assert "No benchmark block matches the baseline pattern" in combined
+    assert "XYZ, base" in combined  # tells the user what could be matched
+
+
+def test_console_baseline_invalid_regex(caplog):
+    """An invalid regex baseline must not produce a re.error traceback (issue hunt, run_driver filter_runs)."""
+    import logging as _logging
+    with caplog.at_level(_logging.ERROR):
+        res = run_temci(r"report in.yaml --console_baseline '[unclosed'", files={
+            "in.yaml": [
+                {
+                    "attributes": {"description": "XYZ"},
+                    "data": {"p": [1]}
+                },
+                {
+                    "attributes": {"description": "base"},
+                    "data": {"p": [1]}
+                }
+            ]
+        }, expect_success=False)
+    combined = res.out + res.err + caplog.text
+    assert "Traceback" not in combined
+    assert res.ret_code == 255
+
+
+def test_baseline_pattern_exact_match_with_regex_special_chars():
+    """Descriptions that are no valid regex must still match the baseline exactly."""
+    out = run_temci(r"report in.yaml --console_baseline 'weird (name'", files={
+        "in.yaml": [
+            {
+                "attributes": {"description": "other"},
+                "data": {"p": [1]}
+            },
+            {
+                "attributes": {"description": "weird (name"},
+                "data": {"p": [2]}
+            }
+        ]
+    }).out
+    assert "with baseline weird (name" in out
+
+
+def test_csv_reporter_robustness(caplog):
+    """Empty column specs, empty entries and unknown attributes/properties must error cleanly, not crash."""
+    import logging as _logging
+    files = {"in.yaml": [
+        {
+            "attributes": {"description": "block, with comma and \"quotes\""},
+            "data": {"etime": [1.0, 2.0], "prop with space": [3, 4]}
+        },
+        {
+            "attributes": {"description": "ünïcödé ✓ block"},
+            "data": {"etime": [5.0, 6.0], "prop with space": [7, 8]}
+        }
+    ]}
+    with caplog.at_level(_logging.ERROR):
+        # empty spec list
+        r = run_temci(r"report in.yaml --reporter csv --csv_columns ''", files=files, expect_success=False)
+        assert r.ret_code == 255, repr(r)
+        # unknown attribute and unknown property
+        r2 = run_temci(r"report in.yaml --reporter csv --csv_columns 'nosuchattr'", files=files,
+                       expect_success=False)
+        assert r2.ret_code == 255, repr(r2)
+        r3 = run_temci(r"report in.yaml --reporter csv --csv_columns 'nosuch[mean]'", files=files,
+                       expect_success=False)
+        assert r3.ret_code == 255, repr(r3)
+    combined = "".join(x.out + x.err for x in (r, r2, r3)) + caplog.text
+    assert "Traceback" not in combined
+    assert "no valid column specs" in combined
+    assert "No attribute 'nosuchattr'" in combined
+    assert "No such property 'nosuch'" in combined
+    # empty entries inside a list are tolerated
+    out = run_temci(r"report in.yaml --reporter csv --csv_columns 'description,,etime[mean]'",
+                    files=files).out
+    assert out.splitlines()[0] == "description,etime[mean]"
+    # quoting of commas and quotes in descriptions, and unicode
+    assert '"block, with comma and ""quotes""",1.500' in out
+    out = run_temci(r"report in.yaml --reporter csv --csv_columns 'description'", files=files).out
+    assert "ünïcödé ✓ block" in out
+
+
 def test_all_reporters():
     from temci.report.report import ReporterRegistry
     for name, rep in ReporterRegistry.registry.items():
