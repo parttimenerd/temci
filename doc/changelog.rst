@@ -1,6 +1,22 @@
 Changelog
 =========
 
+0.8.6 (2026-12-11)
+------------------
+Usability round 2 (supersedes the same-day 0.8.0 git release):
+
+* Fixed #153: duplicated click options from stacked decorators are gone
+  (`--help` is clean; the pytest warning count dropped 2231 -> 0)
+* Fixed #154: the csv reporter now emits measurements by default
+  (`columns = ['description', 'all']`, `all` expands to every property's mean);
+  `--csv_out file.csv` no longer requires a directory component
+* `temci init example` writes a runnable example benchmark
+* `temci run <file.yaml>` alias; `temci --version`; friendly errors instead of
+  tracebacks for missing input/result files; getting-started pointers in the
+  root `--help` epilog
+* Packaging migrated from setup.py/setup.cfg to a single `pyproject.toml`
+  (version stays in `temci/scripts/version.py`)
+
 0.8.0 (revival, 2026-12-11)
 ---------------------------
 Maintenance/revival release:
