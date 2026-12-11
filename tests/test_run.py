@@ -174,3 +174,29 @@ def test_multiline_perf_command():
 def test_runs_option_broken():
     assert len(run_temci("short exec 'exit 0' --min_runs 2 --max_runs 2 --runs 3")
                .yaml_contents["run_output.yaml"][0]["data"]["stime"]) == 3
+
+
+def test_per_block_runs_progress_issue_136():
+    result = run_temci("exec bla.yaml --min_runs 5 --max_runs 10 --discarded_runs 0", files={
+        "bla.yaml": [{
+            "attributes": {"description": "build"},
+            "run_config": {"cmd": "true", "runs": 1}
+        }]
+    })
+    assert "Benchmark 1 times" in result.out
+    assert result.out.count("Benchmark 1 out of 1") == 1
+    assert "Benchmark 2 out of" not in result.out
+    assert len(result.yaml_contents["run_output.yaml"][0]["data"]["stime"]) == 1
+
+
+def test_fixed_runs_ignore_adaptive_progress_bounds_issue_137():
+    result = run_temci("exec bla.yaml --min_runs 20 --max_runs 100 --discarded_runs 0", files={
+        "bla.yaml": [{
+            "run_config": {"cmd": "true", "runs": 10}
+        }]
+    })
+    assert "Benchmark 10 times" in result.out
+    for run in range(1, 11):
+        assert result.out.count("Benchmark {} out of 10".format(run)) == 1
+    assert "Benchmark 11 out of" not in result.out
+    assert len(result.yaml_contents["run_output.yaml"][0]["data"]["stime"]) == 10

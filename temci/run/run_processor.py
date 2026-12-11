@@ -132,15 +132,21 @@ class RunProcessor:
         if not self.pool.has_time_left():
             return True
         if self.fixed_runs:
-            return self.block_run_count >= self.max_runs
+            return self.block_run_count >= self.maximum_of_max_runs()
         return (len(self.stats_helper.get_program_ids_to_bench()) == 0 \
                or not self._can_run_next_block()) and self.maximum_of_min_runs() <= self.block_run_count
 
+    def minimum_of_min_runs(self) -> int:
+        blocks = list(block.min_runs for block in self.run_blocks)
+        return min(blocks) if blocks else self.min_runs
+
     def maximum_of_min_runs(self) -> int:
-        return max(list(block.min_runs for block in self.run_blocks) + [self.min_runs])
+        blocks = list(block.min_runs for block in self.run_blocks)
+        return max(blocks) if blocks else self.min_runs
 
     def maximum_of_max_runs(self) -> int:
-        return max(list(block.max_runs for block in self.run_blocks) + [self.max_runs])
+        blocks = list(block.max_runs for block in self.run_blocks)
+        return max(blocks) if blocks else self.max_runs
 
     def _can_run_next_block(self) -> bool:
         if not in_standalone_mode:
@@ -198,35 +204,42 @@ class RunProcessor:
 
             show_progress = Settings().has_log_level("info") and \
                             ("exec" != RunDriverRegistry.get_used() or "start_stop" not in ExecRunDriver.get_used())
-            showed_progress_before = False
             discard_label = "Make the {} discarded benchmarks".format(self.discarded_runs)
-            if self.fixed_runs:
-                label = "Benchmark {} times".format(self.max_runs)
+            label_min_runs = self.minimum_of_min_runs()
+            label_max_runs = self.maximum_of_max_runs()
+            fixed_label_runs = label_min_runs == label_max_runs
+            if fixed_label_runs:
+                label = "Benchmark {} times".format(label_max_runs)
             else:
-                label = "Benchmark {} to {} times".format(self.min_runs, self.max_runs)
+                label = "Benchmark {} to {} times".format(label_min_runs, label_max_runs)
             start_label = discard_label if self.discarded_runs > 0 else label
             label_format = "{:32s}"
             if show_progress:
 
+                def should_bench(run: int) -> bool:
+                    if run < self.discarded_runs:
+                        return True
+                    recorded_run = run - self.discarded_runs
+                    return not self._finished() and any(b.max_runs > recorded_run for b in self.run_blocks)
+
                 def bench(run: int) -> bool:
+                    if not should_bench(run):
+                        return False
                     if run < self.discarded_runs:
                         self._benchmarking_block_run(block_size=1, discard=True)
                     else:
-                        recorded_run = run - self.discarded_runs
-                        if self._finished() or all(b.max_runs < recorded_run for b in self.run_blocks):
-                            return False
-                        self._benchmarking_block_run(run=recorded_run)
+                        self._benchmarking_block_run(run=run - self.discarded_runs)
                     return True
 
                 import click
-                with click.progressbar(range(0, self.max_runs + self.discarded_runs),
+                with click.progressbar(range(0, label_max_runs + self.discarded_runs),
                                        label=label_format.format(start_label),
                                        file=None if self.pool.run_driver.runs_benchmarks else open(os.devnull, 'w')) as runs:
                     discard_label = "Discarded benchmark {{}} out of {}".format(self.discarded_runs)
-                    if self.fixed_runs:
-                        label = "Benchmark {{}} out of {}".format(self.max_runs)
+                    if fixed_label_runs:
+                        label = "Benchmark {{}} out of {}".format(label_max_runs)
                     else:
-                        label = "Benchmark {{}} out of {} to {}".format(self.min_runs, self.max_runs)
+                        label = "Benchmark {{}} out of {} to {}".format(label_min_runs, label_max_runs)
 
                     def alter_label(run: int):
                         if run < self.discarded_runs:
@@ -253,6 +266,8 @@ class RunProcessor:
                                     with_tester_results=False, to_string=True), file=f)
 
                             for run in runs:
+                                if not should_bench(run):
+                                    break
                                 alter_label(run)
                                 f.enable()
                                 render()
@@ -267,8 +282,9 @@ class RunProcessor:
                             f.display()
 
                     else:
-                        alter_label(0)
                         for run in runs:
+                            if not should_bench(run):
+                                break
                             alter_label(run)
                             runs._last_line = ""
                             runs.render_progress()
