@@ -21,17 +21,18 @@ setup(
     packages=find_packages(),
     include_package_data=True,
     install_requires=[
-        'click',
-        'humanfriendly', 'pytimeparse',
-        'cpuset-py3',
-        'wcwidth',
-        'rainbow_logging_handler',
-        'tablib',
-        'pyyaml',
-        'seaborn', 'matplotlib', 'numpy', 'pandas', 'scipy',
-        'psutil'
+        'click>=8.1',
+        'humanfriendly>=10.0', 'pytimeparse>=1.1.8',
+        'cpuset-py3>=1.0.2',
+        'rainbow_logging_handler>=2.2.2',
+        'tablib>=3.5',
+        'pyyaml>=6.0.1',
+        'seaborn>=0.13', 'matplotlib>=3.8', 'numpy>=1.26', 'pandas>=2.1', 'scipy>=1.11',
+        'psutil>=5.9'
     ],
-    tests_require=['pytest'],
+    extras_require={
+        'test': ['pytest>=8.0'],
+    },
     license='GPLv3',
     platforms=['Linux', 'macOS'],
     classifiers=[
