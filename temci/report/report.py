@@ -283,7 +283,8 @@ class ConsoleReporter(AbstractReporter):
     def _report_errors(self, errorneous_runs: t.List[RunData], print_func: t.Callable[[str], None]):
         print_func("Errorneous runs")
         for run in errorneous_runs:
-            print_func("""\t{d}:\n\t\t{m}""".format(d=run.description(), m="\n\t\t".join(str(run.recorded_error).split("\n"))))
+            message = run.recorded_error.report_message()
+            print_func("""\t{d}:\n\t\t{m}""".format(d=run.description(), m="\n\t\t".join(message.split("\n"))))
 
 
 @register(ReporterRegistry, "html", Dict(unknown_keys=True) // Default({}) // Description("Deprecated setting"),
@@ -2057,30 +2058,43 @@ class VelcomReporter(AbstractReporter):
     the `velcom runner spec <https://github.com/IPDSnelting/velcom/wiki/Benchmark-Repo-Specification>`_.
     """
 
+    @staticmethod
+    def _unit(prop: str) -> str:
+        return "s" if "time" in prop or "clock" in prop else prop
+
+    def _error_measurement(self, run: RunData, prop: str) -> dict:
+        return {
+            "unit": "" if prop == "error" else self._unit(prop),
+            "interpretation": "NEUTRAL" if prop == "error" else "LESS_IS_BETTER",
+            "error": run.recorded_error.report_message()
+        }
+
     def report(self):
         """
         Create a report and output it as configured.
         """
         import json
         res = {}
-        if len(self.stats_helper.errorneous_runs) > 0 and len(self.stats_helper.runs) == 0:
+        erroneous_runs = self.stats_helper.errorneous_runs
+        successful_runs = [run for run in self.stats_helper.runs if not run.has_error()]
+        if erroneous_runs and not successful_runs and not any(run.properties for run in erroneous_runs):
             return json.dump({
-                "error": "\n".join("[{}] {}".format(run.description(), run.recorded_error.message)
-                                   for run in self.stats_helper.errorneous_runs)
+                "error": "\n".join("[{}] {}".format(run.description(), run.recorded_error.report_message())
+                                   for run in erroneous_runs)
             }, sys.stdout)
-        for run in self.stats_helper.errorneous_runs:
+        for run in erroneous_runs:
             bench_res = {}
-            for prop in run.properties:
-                bench_res[prop] = {
-                    "error": run.recorded_error.message
-                }
+            # VelCom requires a metric for each error measurement. Use an
+            # explicit error metric when the failed block produced no data.
+            for prop in run.properties or ["error"]:
+                bench_res[prop] = self._error_measurement(run, prop)
             res[run.description()] = bench_res
-        for run in self.stats_helper.runs:
+        for run in successful_runs:
             bench_res = {}
             for prop in run.properties:
                 bench_res[prop] = {
                     "values": run[prop],
-                    "unit": ("s" if "time" in prop or "clock" in prop else prop),
+                    "unit": self._unit(prop),
                     "interpretation": "LESS_IS_BETTER"
                 }
             res[run.description()] = bench_res

@@ -127,3 +127,66 @@ def test_codespeed_reporter_failed():
                     }).out
     j = json.loads(out)
     assert len(j) == 1
+
+
+def _failed_run(data=None):
+    return {
+        "attributes": {"description": "broken"},
+        "data": data or {},
+        "error": {
+            "message": "compiler failed",
+            "error_output": "fatal: compiler exploded",
+            "output": "partial stdout",
+            "return_code": 1
+        }
+    }
+
+
+def test_console_reporter_includes_error_output_issue_138():
+    result = run_temci("report in.yaml", files={"in.yaml": [_failed_run()]})
+    assert "compiler failed" in result.out
+    assert "fatal: compiler exploded" in result.out
+    assert "partial stdout" in result.out
+
+
+def test_velcom_reporter_includes_error_output_without_measurements_issue_138():
+    successful_run = {"attributes": {"description": "working"}, "data": {"p": [1, 2]}}
+    result = run_temci("report in.yaml --reporter velcom", files={
+        "in.yaml": [_failed_run(), successful_run]
+    })
+    report = json.loads(result.out)
+    error = report["broken"]["error"]
+    assert error["unit"] == ""
+    assert error["interpretation"] == "NEUTRAL"
+    assert "compiler failed" in error["error"]
+    assert "fatal: compiler exploded" in error["error"]
+    assert "partial stdout" in error["error"]
+
+
+def test_velcom_error_measurements_include_error_output_issue_138():
+    result = run_temci("report in.yaml --reporter velcom", files={
+        "in.yaml": [_failed_run({"p": [1]})]
+    })
+    report = json.loads(result.out)
+    error = report["broken"]["p"]
+    assert error["unit"] == "p"
+    assert error["interpretation"] == "LESS_IS_BETTER"
+    assert "fatal: compiler exploded" in error["error"]
+    assert "partial stdout" in error["error"]
+
+
+def test_velcom_total_failure_includes_error_output_issue_138():
+    result = run_temci("report in.yaml --reporter velcom", files={"in.yaml": [_failed_run()]})
+    report = json.loads(result.out)
+    assert "fatal: compiler exploded" in report["error"]
+    assert "partial stdout" in report["error"]
+
+
+def test_velcom_error_output_is_bounded_issue_138():
+    failed = _failed_run()
+    failed["error"]["error_output"] = "beginning" + ("x" * 5000) + "tail"
+    result = run_temci("report in.yaml --reporter velcom", files={"in.yaml": [failed]})
+    message = json.loads(result.out)["error"]
+    assert "characters omitted" in message
+    assert "tail\nReturn code: 1" in message
+    assert "beginning" not in message

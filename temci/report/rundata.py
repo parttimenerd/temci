@@ -41,6 +41,10 @@ class RecordedError:
     def __init__(self, message: str):
         self.message = message
 
+    def report_message(self) -> str:
+        """Return the error text suitable for user-facing reports."""
+        return self.message
+
     def __str__(self):
         return self.message
 
@@ -64,6 +68,22 @@ Return code: {}""".format(message, "\n\t".join(out.split("\n")), "\n\t".join(err
         self.out = out
         self.err = err
         self.ret_code = ret_code
+
+    @staticmethod
+    def _output_excerpt(output: str, limit: int = 4000) -> str:
+        if len(output) <= limit:
+            return output
+        omitted = len(output) - limit
+        return "[… {} characters omitted …]\n{}".format(omitted, output[-limit:])
+
+    def report_message(self) -> str:
+        sections = [self.message]
+        if self.out:
+            sections.append("Output:\n{}".format(self._output_excerpt(self.out)))
+        if self.err:
+            sections.append("Error output:\n{}".format(self._output_excerpt(self.err)))
+        sections.append("Return code: {}".format(self.ret_code))
+        return "\n".join(sections)
 
 
 class RecordedInternalError(RecordedError):
