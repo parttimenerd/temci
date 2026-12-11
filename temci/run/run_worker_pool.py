@@ -152,8 +152,17 @@ class AbstractRunWorkerPool:
                         ht_cores.append(val)
         return ht_cores
 
-    def next_block_timeout(self) -> float:
-        timeout = parse_timespan(Settings()["run/max_block_time"])
+    def next_block_timeout(self, block: RunProgramBlock = None) -> float:
+        """
+        The timeout for the next benchmarked block in seconds.
+
+        :param block: the block that is about to be benchmarked; its ``max_block_time``
+                      overrides the global ``run/max_block_time`` setting if set
+        """
+        if block is not None and getattr(block, "max_block_time", None) is not None:
+            timeout = parse_timespan(str(block.max_block_time))
+        else:
+            timeout = parse_timespan(Settings()["run/max_block_time"])
         if not self.has_time_left():
             return 0
         if timeout > -1:
@@ -205,7 +214,7 @@ class RunWorkerPool(AbstractRunWorkerPool):
         typecheck(runs, NaturalNumber())
         typecheck(id, NaturalNumber())
         block.is_enqueued = True
-        self.result_queue.put((block, self.run_driver.benchmark(block, runs, self.cpuset, timeout=self.next_block_timeout()), id))
+        self.result_queue.put((block, self.run_driver.benchmark(block, runs, self.cpuset, timeout=self.next_block_timeout(block)), id))
         block.is_enqueued = False
         return True
 
@@ -338,4 +347,4 @@ class BenchmarkingThread(threading.Thread):
             self.pool.submit_queue.task_done()
 
     def _process_block(self, block: RunProgramBlock, runs: int) -> BenchmarkingResultBlock:
-        return self.driver.benchmark(block, runs, self.cpuset, self.id, timeout=self.pool.next_block_timeout())
+        return self.driver.benchmark(block, runs, self.cpuset, self.id, timeout=self.pool.next_block_timeout(block))
