@@ -1,0 +1,23 @@
+"""Regression tests for the package metadata and installation requirements."""
+import ast
+from pathlib import Path
+
+
+def _setup_keyword(name: str):
+    setup_path = Path(__file__).resolve().parents[1] / "setup.py"
+    tree = ast.parse(setup_path.read_text(encoding="utf-8"), filename=str(setup_path))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "setup":
+            for keyword in node.keywords:
+                if keyword.arg == name:
+                    return ast.literal_eval(keyword.value)
+    raise AssertionError("setup() has no {!r} keyword".format(name))
+
+
+def test_python_310_install_has_no_fn_dependency_issue_142():
+    """The dormant fn dependency breaks installation on Python 3.10+."""
+    assert "fn" not in _setup_keyword("install_requires")
+
+
+def test_python_requirements():
+    assert _setup_keyword("python_requires") == ">=3.10"

@@ -47,7 +47,7 @@ class ErrorCode(Enum):
 load_plugins()
 
 
-@click.group(epilog="""
+@click.group(invoke_without_command=True, epilog="""
 temci (version {})  Copyright (C) {} Johannes Bechberger
 
 This program comes with ABSOLUTELY NO WARRANTY.
@@ -61,9 +61,12 @@ your system needs to be rebooted to be usable again.
 Plugins are loaded from `~/.temci` and from the environment
 variable `TEMCI_PLUGIN_PATH` (colon separated paths).
 """.format(temci.scripts.version.version, datetime.datetime.now().year))
-def cli():
+@click.pass_context
+def cli(ctx: click.Context):
     if "TEMCI_ENV" in os.environ:
         Settings()["env"] = json.loads(os.getenv("TEMCI_ENV"))
+    if ctx.invoked_subcommand is None:
+        click.echo(ctx.get_help())
 
 
 command_docs = {

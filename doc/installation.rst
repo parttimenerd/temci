@@ -5,8 +5,15 @@ This page covers installating and updating temci.
 System Requirements
 -------------------
 
+* Python 3.10 or newer (tested on Python 3.10 through 3.13)
 * Linux or macOS (see `Supported Operating Systems <temci.run.html>`_)
 * Processor with an x86 or AMD64 architecture (although most features should work on ARM too)
+
+Linux supports the full benchmarking environment. On macOS, core execution and
+reporting are supported, but cpuset pinning and plugins that depend on Linux
+``/proc`` or ``/sys`` interfaces degrade to warnings and are disabled. Parallel
+execution without cpuset pinning is still available. The default time runner
+requires GNU time (``brew install gnu-time`` on macOS). Windows is unsupported.
 
 Using Nix
 ---------
@@ -35,7 +42,7 @@ convenient development environment, see also `Temporary Python environment with 
 Using pip3
 ----------
 
-There is also the traditional way of using pip, requiring at least Python 3.6.
+There is also the traditional way of using pip, requiring at least Python 3.10.
 
 temci depends on the existence of some packages that cannot be installed properly using pip and have to be installed manually:
 

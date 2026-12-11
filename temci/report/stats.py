@@ -524,10 +524,10 @@ class BaseStatObject:
 
         Adapted from seaborns source code (adapted originally from http://stats.stackexchange.com/questions/798/).
         """
-        import seaborn as sns
         def freedman_diaconis(array: np.array):
             array = [a for a in array if not math.isnan(a)]
-            h = 2 * sns.utils.iqr(array) / (len(array) ** (1 / 3))
+            iqr = np.subtract(*np.percentile(array, [75, 25]))
+            h = 2 * iqr / (len(array) ** (1 / 3))
             # fall back to sqrt(a) bins if iqr is 0
             if h == 0:
                 return int(np.sqrt(len(array)))
