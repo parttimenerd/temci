@@ -192,7 +192,7 @@ misc_commands_description = {
     "completion": {
         "zsh": "Creates a new tab completion file for zsh and returns its file name",
         #"fish": "Creates a file /tmp/temci_fish_completion for fish completion support.",
-        "bash": "Creates a new tab completion file for zsh and returns its file name",
+        "bash": "Creates a new tab completion file for bash and returns its file name",
     },
     "init": {
         "settings": "Create a new settings file temci.yaml (or the file name passed) in the current directory",
@@ -518,13 +518,6 @@ def format(number, abs_deviation, **kwargs):
                format_options)
 def temci__format(number, abs_deviation, **kwargs):
     print(FNumber(number, abs_deviation=abs_deviation).format())
-
-
-@cli.group(short_help=command_docs["completion"])
-@cmd_option(common_options)
-def completion(**kwargs):
-    pass
-
 
 
 def temci__completion():
