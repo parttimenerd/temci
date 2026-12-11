@@ -25,13 +25,10 @@
             [
               click
               humanfriendly
-              fn
               pytimeparse
               pypi.cpuset-py3
-              wcwidth
               pypi.rainbow-logging-handler
               tablib
-              unicodecsv
               scipy
               seaborn
               pyyaml

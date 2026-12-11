@@ -13,9 +13,10 @@ The above sample code can therefore be written as::
 
     isinstance(4, Float() | Int())
 
-The native type wrappers also support custom constraints. With help of the fn module one can write::
+The native type wrappers also support custom constraints: a constraint is a
+callable that maps a value to a boolean, so the above can be written as::
 
-    t = Float(_ > 0) | Int(_ > 10)
+    t = Float(lambda x: x > 0) | Int(lambda x: x > 10)
     isinstance(var, t)
 
 "t" is a Type that matches only floats greater than 0 and ints greater than 10.
@@ -776,9 +777,6 @@ class Constraint(Type):
     def __str__(self) -> str:
         descr = self.description
         if self.description is None:
-            #if isinstance(self.constraint, type(fn._)):
-            #    descr = str(self.constraint)
-            #else:
             descr = "<function>"
         return "{}:{}".format(self.constrained_type, descr)
 

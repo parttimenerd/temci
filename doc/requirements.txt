@@ -1,14 +1,18 @@
+# dependency floors: newest stable releases with 2026 upload dates
+# (cpuset-py3, rainbow_logging_handler, seaborn: stalled projects, newest stable overall)
+sphinx
 sphinx-autodoc-typehints
-cpuset-py3==1.0.2
-rainbow_logging_handler
-pytimeparse
-humanfriendly
-logutils
-colorama
-click
-fn
-wcwidth
-tablib
-pyyaml
-seaborn
-scipy
+sphinx-rtd-theme
+click>=8.5.1
+humanfriendly>=10.1
+pytimeparse>=1.1.10
+cpuset-py3>=1.0.2
+rainbow_logging_handler>=2.2.2
+tablib>=3.10.0
+pyyaml>=6.0.4
+seaborn>=0.13.2
+matplotlib>=3.11.2
+numpy>=2.5.5
+pandas>=3.1.2
+scipy>=1.18.1
+psutil>=7.2.2

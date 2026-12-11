@@ -14,9 +14,11 @@ def _setup_keyword(name: str):
     raise AssertionError("setup() has no {!r} keyword".format(name))
 
 
-def test_install_has_no_fn_dependency_issue_142():
-    """The dormant fn dependency breaks installation on modern Pythons."""
-    assert "fn" not in _setup_keyword("install_requires")
+def test_install_has_no_stale_dependencies_issue_142():
+    """Dormant dependencies (fn, wcwidth, unicodecsv) are never installed by temci."""
+    deps = _setup_keyword("install_requires")
+    for name in ("fn", "wcwidth", "unicodecsv"):
+        assert name not in deps, "{} is not imported anywhere in temci".format(name)
 
 
 def test_python_requirements():
