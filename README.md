@@ -103,7 +103,7 @@ $ temci run example.yaml
 | `avg_mem_usage` / `avg_res_set` | Average total and resident memory usage (kilobytes) |
 | `__ov-time` | Measurement wrapper overhead (recorded in `run_output.yaml`, hidden in reports by default) |
 
-* **SI prefixes and significant-digit parentheses**: `m` = milli (`10^-3`), `k` = kilo (`10^3`), `M` = mega (`10^6`). Digits inside parentheses lie within the order of magnitude of `2 * std_dev`: `5(5).(000)m` means a mean of `55 ms` where the ones digit already fluctuates across runs, and `deviation` is relative (`std_dev / mean`).
+* **SI prefixes and significant-digit parentheses**: `m` = milli (`10^-3`), `k` = kilo (`10^3`), `M` = mega (`10^6`). Digits inside parentheses lie within the order of magnitude of `2 * std_dev`: `12.9(40)` means `12.9` is stable across runs while the hundredths digit fluctuates, and `deviation` is relative (`std_dev / mean`).
 * **`Equal` / `Unequal` / `Uncertain`**: temci tests every pair of blocks (`t`-test by default; `--tester ks` or `anderson` also supported) against `stats.uncertainty_range` (`0.05` to `0.15` by default). Pairs with `p < 0.05` are **Unequal**, `p > 0.15` are **Equal**, and anything in between is **Uncertain** (more runs needed).
 * **`speed up`**: for a pair `A ⟷ B`, computed as `(mean(A) - mean(B)) / mean(A)`. A positive value (`+22.54%`) means `B` is faster/smaller than `A`; a negative value (`-32.84%`) means `B` is slower/larger than `A` (a regression when `A` is your baseline).
 
@@ -238,6 +238,30 @@ gzip -6              (   10 single benchmarks)
 	 utime         mean =    1(54).(000)m, deviation =    3.18116%
 ```
 
+### Benchmarking self-timed harnesses (`--runner output`)
+If your benchmark already measures its own internal metrics, use `--runner output` (or `runner: output` in YAML) and emit `key: value` lines on stdout:
+
+```sh
+$ temci short exec --runner output \
+    -d "v1" "python3 -c 'import time; t0=time.perf_counter(); sum(range(2_000_000)); dt=time.perf_counter()-t0; print(f\"latency_ms: {dt*1000:.2f}\nthroughput_mops: {2.0/dt:.2f}\")'" \
+    -d "v2" "python3 -c 'import time; t0=time.perf_counter(); sum(x for x in range(2_000_000)); dt=time.perf_counter()-t0; print(f\"latency_ms: {dt*1000:.2f}\nthroughput_mops: {2.0/dt:.2f}\")'" \
+    --runs 5
+$ temci report
+Report for single runs
+v1                   (    5 single benchmarks)
+	 latency_ms      mean =        12.9(40), deviation =    0.91830%
+	 throughput_mops mean =       154.5(70), deviation =    0.90254%
+
+v2                   (    5 single benchmarks)
+	 latency_ms      mean =        36.6(12), deviation =    0.59501%
+	 throughput_mops mean =        54.6(30), deviation =    0.59765%
+
+Unequal program blocks
+	 v1  ⟷   v2
+		 latency_ms      confidence =  100%, speed up =   -182.94%
+		 throughput_mops confidence =  100%, speed up =     64.66%
+```
+
 ### Machine-readable outputs for CI and trend tracking
 Export any `run_output.yaml` to CSV, [VelCom](https://github.com/IPDSnelting/velcom) JSON, CodeSpeed, or interactive HTML5 without re-running the benchmark:
 
@@ -250,6 +274,10 @@ gzip -1 (fast),5277564.000,0.080,2384.000,0.070
 $ temci report --reporter velcom --properties "etime|compressed_bytes" --velcom_out ci-results.json
 $ head -c 160 ci-results.json
 {"gzip -6 (default)": {"compressed_bytes": {"values": [4534597.0, 4534597.0, 4534597.0, 4534597.0, 4534597.0, 4534597.0, 4534597.0], "unit": "compressed_bytes"
+
+$ temci report run_output.yaml --reporter html2 --html2_out report_dir
+[2026-12-11 16:42:46,993] Wrote report into report_dir/report.html
+... # [trimmed: SVG boxplot/histogram generation logs]
 ```
 
 Drop it into a GitHub Actions workflow to gate PRs (temci exits `0` on success, `1` if a benchmarked command fails or times out, `255` on configuration errors):
@@ -262,17 +290,7 @@ Drop it into a GitHub Actions workflow to gate PRs (temci exits `0` on success, 
     temci report --reporter velcom --velcom_out ci-results.json
 ```
 
-### Interactive HTML5 reports
-Generate a standalone HTML report with boxplots, histograms, and pairwise comparison tables:
-
-```sh
-$ temci report run_output.yaml --reporter html2 --html2_out report_dir
-[2026-12-11 16:42:46,993] Wrote report into report_dir/report.html
-... # [trimmed: SVG figure generation logs]
-```
-
-### Custom runners and environment helpers
-* **`runner: output`**: when a benchmark harness times itself, set `runner: output` in `run_config` (or `--runner output`) and print YAML (`throughput: 1420.5`) on stdout.
+### Other runners and environment helpers
 * **`runner: perf_stat`** (Linux): sample hardware counters via `perf stat` (`--runner perf_stat`).
 * **Config templates and tuned shell**:
   ```sh
