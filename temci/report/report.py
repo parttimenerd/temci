@@ -36,7 +36,25 @@ from temci.utils.settings import Settings
 from multiprocessing import Pool
 from temci.utils.util import join_strs
 import typing as t
-from temci.utils.number import format_number, FNumber, fnumber, ParenthesesMode
+from temci.utils.number import format_number, FNumber, fnumber, ParenthesesMode, NAN_PLACEHOLDER
+
+
+def format_percent(value: t.Optional[float], width: int, decimals: int) -> str:
+    """
+    Formats a value as percentage like the ``{:>WIDTH.DECIMALS%}`` format spec does,
+    but prints ``NAN_PLACEHOLDER`` instead of a ``nan%`` string for nan values
+    (see issue #155). Infinite values keep their ``inf%`` rendering.
+
+    :param value: the ratio to format, may be None or nan
+    :param width: minimum field width
+    :param decimals: number of decimal places
+    """
+    if value is None:
+        return "{:>{w}}".format(NAN_PLACEHOLDER, w=width)
+    value = float(value)
+    if math.isnan(value):
+        return "{:>{w}}".format(NAN_PLACEHOLDER, w=width)
+    return "{:>{w}.{d}%}".format(value, w=width, d=decimals)
 
 
 class ReporterRegistry(AbstractRegistry):
@@ -222,7 +240,7 @@ class ConsoleReporter(AbstractReporter):
             mean = np.mean(block[prop])
             std = np.std(block[prop])
             mean_str = str(FNumber(mean, abs_deviation=std))
-            dev = "{:>5.5%}".format(std / mean) if mean != 0 else "{:>5.5}".format(std)
+            dev = format_percent(std / mean, 5, 5) if mean != 0 else "{:>5.5}".format(std)
             print_func("\t {{prop:<{}}} mean = {{mean:>15s}}, deviation = {{dev:>11s}}".format(descr_size)
                 .format(
                 prop=prop, mean=mean_str,
@@ -247,27 +265,43 @@ class ConsoleReporter(AbstractReporter):
             std = np.std(block[prop])
             base_mean = baseline.get_single_properties()[prop].mean()
             base_std = baseline.get_single_properties()[prop].std()
-            mean_str = str(FNumber(mean / base_mean, abs_deviation=std / base_mean, is_percent=True))
-            dev = "{:>5.5%}".format(std / mean) if mean != 0 else "{:>5.5}".format(std)
+            # guard the divisions so that 0/0 produces no numpy warning; a zero baseline mean
+            # makes the relative mean infinite (or undefined if the block mean is 0 too)
+            if base_mean != 0:
+                rel_mean, rel_std = mean / base_mean, std / base_mean
+            else:
+                rel_mean = float("nan") if mean == 0 else math.copysign(float("inf"), mean)
+                rel_std = 0.0 if std == 0 else float("inf")
+            mean_str = str(FNumber(rel_mean, abs_deviation=rel_std, is_percent=True))
+            dev = format_percent(std / mean, 5, 5) if mean != 0 else "{:>5.5}".format(std)
             # show the confidence that the block *differs* from the baseline: if the
             # null hypothesis was rejected (p < min(stats/uncertainty_range)), report
             # 1 - p, matching the pair-report convention of _report_list
             p_value = tester.test(block[prop], baseline[prop])
             conf = 1 - p_value if p_value is not None and p_value < min(*Settings()["stats/uncertainty_range"]) else p_value
-            print_func("\t {{prop:<{}}} mean = {{mean:>15s}}, confidence = {{conf:>5.0%}}, dev = {{dev:>11s}}, "
+            print_func("\t {{prop:<{}}} mean = {{mean:>15s}}, confidence = {{conf:>5}}, dev = {{dev:>11s}}, "
                        "{{dbase:>11s}}".format(descr_size)
                 .format(
                     prop=prop,
                     mean=mean_str,
                     dev=dev,
-                    conf=conf,
-                    dbase="{:>5.5%}".format(base_std / base_mean) if base_mean != 0 else "{:>5.5}".format(base_std)))
-        rels = [(block.get_single_properties()[prop].mean() / baseline.get_single_properties()[prop].mean())
-                            for prop in combined_props]
-        gmean = stats.gmean(rels)
-        gstd = util.geom_std(rels)
-        print_func("geometric mean of relative mean = {:>15}, std dev = {:>15}"
-                   .format(FNumber(gmean, is_percent=True).format(), FNumber(gstd, is_percent=True).format()))
+                    conf=format_percent(conf, 5, 0),
+                    dbase=format_percent(base_std / base_mean, 5, 5) if base_mean != 0 else "{:>5.5}".format(base_std)))
+        rels = []
+        for prop in sorted(combined_props):
+            m, base_m = (x.get_single_properties()[prop].mean() for x in (block, baseline))
+            rel = m / base_m if base_m != 0 else float("nan")
+            # the geometric mean/std dev of ratios are only defined for positive, finite ratios
+            if math.isfinite(rel) and rel > 0:
+                rels.append(rel)
+        if len(rels) > 0:
+            gmean = stats.gmean(rels)
+            gstd = util.geom_std(rels)
+            print_func("geometric mean of relative mean = {:>15}, std dev = {:>15}"
+                       .format(FNumber(gmean, is_percent=True).format(), FNumber(gstd, is_percent=True).format()))
+        else:
+            print_func("geometric mean of relative mean = {:>15}, std dev = {:>15}"
+                       .format(NAN_PLACEHOLDER, NAN_PLACEHOLDER))
 
     def _report_list(self, title: str, items: t.List[dict], print_func: t.Callable[[str], None], descr_size: int):
         if len(items) != 0:
@@ -280,9 +314,10 @@ class ConsoleReporter(AbstractReporter):
                 perc = prop_data["p_val"]
                 if prop_data["unequal"]:
                     perc = 1 - perc
-                print_func("\t\t {{descr:<{}}} confidence = {{perc:>5.0%}}, speed up = {{speed_up:>10.2%}}"
-                      .format(descr_size).format(descr=prop_data["description"], perc=perc,
-                              speed_up=prop_data["speed_up"]))
+                print_func("\t\t {{descr:<{}}} confidence = {{perc:>5}}, speed up = {{speed_up:>10}}"
+                      .format(descr_size).format(descr=prop_data["description"],
+                              perc=format_percent(perc, 5, 0),
+                              speed_up=format_percent(prop_data["speed_up"], 10, 2)))
             print_func("")
 
     def _report_errors(self, errorneous_runs: t.List[RunData], print_func: t.Callable[[str], None]):

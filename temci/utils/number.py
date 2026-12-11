@@ -9,6 +9,17 @@ from temci.utils.util import document
 Number = t.Union[int, float]
 """ Numeric type """
 
+NAN_PLACEHOLDER = "–"
+""" Printed instead of values that cannot be formatted (nan, or infinite deviation) """
+
+
+def is_number(value: t.Any) -> bool:
+    """ True if the passed value is a number that can be formatted (finite, not nan) """
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
 
 def fnumber(number: Number, rel_deviation: Number = None, abs_deviation: Number = None, is_percent: bool = False) -> str:
     return FNumber(number, rel_deviation, abs_deviation, is_percent).format()
@@ -100,7 +111,7 @@ class FNumber:
 
     def __str__(self) -> str:
         if math.isnan(self.number):
-            return str(self.number)
+            return NAN_PLACEHOLDER
         dev = self.deviation
         parentheses = self.parentheses
         if dev is None or dev == 0:
@@ -167,6 +178,15 @@ def format_number(number: Number, deviation: float = 0.0,
     >>> format_number(float("inf"))
     'inf'
 
+    >>> format_number(float("-inf"))
+    '-inf'
+
+    >>> format_number(float("nan"))
+    '–'
+
+    >>> format_number(1.0, deviation=float("nan"))
+    '–'
+
     :param number: formatted number
     :param deviation: standard deviation associated with the number
     :param parentheses: show parentheses around non significant digits?
@@ -189,6 +209,12 @@ def format_number(number: Number, deviation: float = 0.0,
     if number < 0:
         number = abs(number)
         prefix = "-"
+    if math.isnan(number):
+        return NAN_PLACEHOLDER
+    if math.isinf(number):
+        return prefix + "inf"
+    if not math.isfinite(deviation):
+        return NAN_PLACEHOLDER
     kwargs = {
         "number": number,
         "deviation": deviation,
@@ -204,8 +230,6 @@ def format_number(number: Number, deviation: float = 0.0,
         "sigmas": sigmas,
         "parentheses_mode": parentheses_mode
     }
-    if math.isinf(number):
-        return "inf"
     if explicit_deviation:
         return prefix + _format_number(**kwargs)
     if scientific_notation:

@@ -543,9 +543,17 @@ class RunDataStatsHelper(object):
         """
         Calculates the speed up from the second to the first
         (e.g. the first is RESULT * 100 % faster than the second).
+
+        Returns 0 for equal means (even when both are 0, where a plain division would
+        be nan) and nan for a zero first mean with differing second mean, so that the
+        callers print a placeholder instead of ±inf% (see issue #155).
         """
-        return (np.mean(data1[property]) - np.mean(data2[property])) \
-               / np.mean(data1[property])
+        mean1, mean2 = np.mean(data1[property]), np.mean(data2[property])
+        if mean1 == mean2:
+            return 0.0
+        if mean1 == 0:
+            return float("nan")
+        return (mean1 - mean2) / mean1
 
     def _estimate_time_for_run_datas(self, run_bin_size: int, data1: RunData, data2: RunData,
                                      min_runs: int, max_runs: int) -> float:

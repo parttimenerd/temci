@@ -71,6 +71,59 @@ def test_console_baseline():
     }).out
 
 
+def test_console_baseline_no_nan():
+    """
+    Issue #155: properties with zero variance and zero means must not make the
+    console baseline report print `nan%`, `-inf%` or `nan` values.
+    """
+    out = run_temci(r"report in.yaml --console_baseline base", files={
+        "in.yaml": [
+            {  # equal blocks with a constant and a constant-zero property
+                "attributes": {"description": "X"},
+                "data": {"a": [1, 1, 1], "b": [0, 0, 0]}
+            },
+            {
+                "attributes": {"description": "base"},
+                "data": {"a": [1, 1, 1], "b": [0, 0, 0]}
+            },
+            {  # zero mean block against a nonzero baseline
+                "attributes": {"description": "zero"},
+                "data": {"a": [0, 0, 0], "b": [0, 0, 0]}
+            },
+            {  # nonzero block against a zero baseline (relative mean is truly infinite)
+                "attributes": {"description": "one"},
+                "data": {"a": [1, 1, 1], "b": [1, 1, 1]}
+            },
+        ]
+    }).out
+    assert "nan" not in out.lower()
+    from temci.utils.number import NAN_PLACEHOLDER
+    assert NAN_PLACEHOLDER in out  # the placeholder is printed instead
+    # the geometric mean line must render placeholder or a real percentage, never nan
+    for line in out.split("\n"):
+        if line.startswith("geometric mean"):
+            assert "nan" not in line
+            assert "–" in line or "%" in line
+
+
+def test_console_baseline_zero_variance():
+    """Issue #155: the concrete repro of the issue - constant properties vs. baseline."""
+    out = run_temci(r"report in.yaml --console_baseline base", files={
+        "in.yaml": [
+            {
+                "attributes": {"description": "block_a"},
+                "data": {"p": [2.5, 2.5, 2.5]}
+            },
+            {
+                "attributes": {"description": "base"},
+                "data": {"p": [2.5, 2.5, 2.5]}
+            }
+        ]
+    }).out
+    assert "nan%" not in out
+    assert "nan" not in out.lower()
+
+
 def test_all_reporters():
     from temci.report.report import ReporterRegistry
     for name, rep in ReporterRegistry.registry.items():
