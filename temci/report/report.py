@@ -105,7 +105,14 @@ class AbstractReporter:
         self.stats_helper = self.stats_helper.exclude_properties(excluded_properties)  # type: RunDataStatsHelper
         include_props = Settings()["stats/properties"]
         if "all" not in include_props:
+            before = sorted({p for r in self.stats_helper.runs if not r.discarded for p in r.properties})
             self.stats_helper = self.stats_helper.include_properties(include_props)
+            after = sorted({p for r in self.stats_helper.runs if not r.discarded for p in r.properties})
+            if len(before) > 0 and len(after) == 0:
+                # a --properties filter that matches nothing must not silently produce an empty report
+                logging.error("None of the passed properties {} matches the measured data. "
+                              "Available properties: {}".format(include_props, ", ".join(before)))
+                sys.exit(255)  # ErrorCode.TEMCI_ERROR
         self.stats_helper.make_descriptions_distinct()
         self.excluded_data_info = ExcludedInvalidData()  # type: ExcludedInvalidData
         if Settings()["report/exclude_invalid"]:

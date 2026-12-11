@@ -259,7 +259,16 @@ class RunData(object):
         """
         data = {}
         for prop in self.data:
-            if prop in properties or any(re.fullmatch(p, prop) for p in properties):
+            def matches(p: str) -> bool:
+                if p == prop:
+                    return True
+                try:
+                    return re.fullmatch(p, prop) is not None
+                except re.error:
+                    # an invalid regex property filter must not crash the report;
+                    # only exact matches count for such a pattern
+                    return False
+            if any(matches(p) for p in properties):
                 data[prop] = self.data[prop]
         return self.clone(data=data)
 

@@ -184,6 +184,28 @@ def test_baseline_pattern_exact_match_with_regex_special_chars():
     assert "with baseline weird (name" in out
 
 
+def test_properties_filter_no_match_and_invalid_regex(caplog):
+    """
+    A --properties filter that matches nothing (or is not a valid regex) must fail
+    loudly with the available properties instead of emitting an empty report or a
+    re.error traceback.
+    """
+    import logging as _logging
+    files = {"in.yaml": [
+        {"attributes": {"description": "v1"}, "data": {"latency_ms": [12.9, 12.8]}},
+        {"attributes": {"description": "v2"}, "data": {"latency_ms": [36.6, 37.0]}}
+    ]}
+    with caplog.at_level(_logging.ERROR):
+        r = run_temci("report in.yaml --reporter csv --properties 'etime|utime'", files=files,
+                      expect_success=False)
+        r2 = run_temci("report in.yaml --properties '(latency_ms'", files=files, expect_success=False)
+    combined = r.out + r.err + r2.out + r2.err + caplog.text
+    assert "Traceback" not in combined
+    assert "None of the passed properties" in combined
+    assert "latency_ms" in combined
+    assert r.ret_code == 255
+
+
 def test_csv_reporter_robustness(caplog):
     """Empty column specs, empty entries and unknown attributes/properties must error cleanly, not crash."""
     import logging as _logging
