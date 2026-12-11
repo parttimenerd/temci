@@ -27,7 +27,7 @@ from temci.utils.settings import Settings
 from temci.utils.sudo_utils import get_bench_user, bench_as_different_user, get_env_setting
 from temci.utils.typecheck import NoInfo
 from temci.utils.util import has_root_privileges, join_strs, does_command_succeed, sphinx_doc, on_apple_os, \
-    does_program_exist, document, proc_wait_with_rusage, rusage_header
+    does_program_exist, document, RusagePopen, rusage_header
 from temci.utils.vcs import VCSDriver
 from .cpuset import CPUSet
 from ..setup import setup
@@ -775,7 +775,7 @@ class ExecRunDriver(AbstractRunDriver):
             try:
                 t = time.time()
                 logging.debug("Running {} in directory {}".format(repr(executed_cmd), cwd))
-                proc = subprocess.Popen(["/bin/sh", "-c", executed_cmd],
+                proc = RusagePopen(["/bin/sh", "-c", executed_cmd],
                                         stdout=subprocess.PIPE if redirect_out else None,
                                         stderr=subprocess.PIPE if redirect_out else None,
                                         universal_newlines=True,
@@ -783,16 +783,15 @@ class ExecRunDriver(AbstractRunDriver):
                                         env=env, )
                 # preexec_fn=os.setsid)
                 rusage = None
-                with proc_wait_with_rusage():
-                    if not redirect_out:
-                        proc.wait(timeout=timeout if timeout > -1 else None)
-                        out = "<not redirected>"
-                        err = out
-                    else:
-                        out, err = proc.communicate(timeout=timeout if timeout > -1 else None)
-                    t = time.time() - t
-                    rusage = proc.rusage
-                    logging.debug("""
+                if not redirect_out:
+                    proc.wait(timeout=timeout if timeout > -1 else None)
+                    out = "<not redirected>"
+                    err = out
+                else:
+                    out, err = proc.communicate(timeout=timeout if timeout > -1 else None)
+                t = time.time() - t
+                rusage = proc.rusage
+                logging.debug("""
 ===STDOUT===
 {}
 ===END STDOUT===
