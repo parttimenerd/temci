@@ -1003,6 +1003,36 @@ def temci__setup(build_kernel_modules: bool):
     make_scripts(build_kernel_modules)
 
 
+def dedup_command_params(cmd: click.Command):
+    """
+    Remove duplicated click parameters on a command (issue #153).
+
+    Stacking several ``@cmd_option(...)`` decorators can emit the very same
+    option twice (identical declaration), which makes click warn about it and
+    shows duplicate entries in ``--help``. The first declaration wins.
+    """
+    names = {}
+    new_params = []
+    for param in cmd.params:
+        if not isinstance(param, click.Option):
+            new_params.append(param)
+            continue
+        n_opts = len(param.opts) + len(getattr(param, "secondary_opts", []))
+        idx = names.get(param.name)
+        if idx is None:
+            names[param.name] = len(new_params)
+            new_params.append(param)
+        elif n_opts > len(new_params[idx].opts) + len(getattr(new_params[idx], "secondary_opts", [])):
+            # keep the richer declaration (e.g. `--x/--no-x` beats a lone `--x`)
+            new_params[idx] = param
+    cmd.params = new_params
+    for sub in getattr(cmd, "commands", {}).values():
+        dedup_command_params(sub)
+
+
+dedup_command_params(cli)
+
+
 if sphinx_doc():
     Settings.__doc__ += """
 

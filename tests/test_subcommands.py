@@ -10,6 +10,24 @@ def test_version_command():
     assert result.out.strip().split("\n")[-1] == temci.scripts.version.version
 
 
+def test_csv_reporter_shows_measurements_by_default():
+    # QA finding (#154): the default columns were just the descriptions
+    run = run_temci("exec bla.yaml --runs 2 --discarded_runs 0", files={
+        "bla.yaml": [{"attributes": {"description": "c"}, "run_config": {"run_cmd": "true"}}]})
+    assert run.ret_code == 0
+    run_output = run.yaml_contents["run_output.yaml"]
+    result = run_temci("report run_output.yaml --reporter csv --csv_out out.csv",
+                       files={"run_output.yaml": run_output})
+    csv_text = result.file_contents["out.csv"]
+    assert "description" in csv_text and "etime" in csv_text, csv_text
+    # a single explicit column spec still works
+    result = run_temci("report run_output.yaml --reporter csv --csv_out one.csv "
+                       "--csv_columns description,etime[mean]",
+                       files={"run_output.yaml": run_output})
+    assert result.file_contents["one.csv"].startswith("description,etime[mean]"), \
+        result.file_contents["one.csv"]
+
+
 def test_clean_command(tmp_path):
     # 'clean' removes the temporary directory, so point it at an isolated path
     tmp_dir = str(tmp_path / "temci-tmp")

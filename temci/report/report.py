@@ -1901,10 +1901,11 @@ def _is_valid_csv_reporter_spec_list(specs: t.List[str]) -> bool:
                               "mod is one of: {}, optionally a formatting option can be given via"
                               "PROPERTY\\[mod|OPT1OPT2…\\], where the OPTs are one of the following: {}. "
                               "PROPERTY can be either the description or the short version of the property. "
+                              "The special spec 'all' expands to the mean of every measured property. "
                               "Configure the number formatting further via the number settings in the settings file"
                               .format(join_strs(valid_csv_reporter_modifiers),
                                       join_strs("{} ({})".format(k, v) for k, v in FORMAT_OPTIONS.items())))
-    // Default(["description"])
+    // Default(["description", "all"])  # issue #154: show measurements by default
 }))
 class CSVReporter(AbstractReporter):
     """
@@ -1917,12 +1918,16 @@ class CSVReporter(AbstractReporter):
 
         :return: the report string if ``to_string == True``
         """
-        if not self.misc["out"] == "-" and not os.path.exists(os.path.dirname(self.misc["out"])):
-            logging.error("Folder for report ({}) doesn't exist".format(os.path.dirname(self.misc["out"])))
+        out_dir = os.path.dirname(self.misc["out"])
+        if not self.misc["out"] == "-" and out_dir and not os.path.exists(out_dir):
+            logging.error("Folder for report ({}) doesn't exist".format(out_dir))
             exit(1)
         with click.open_file(self.misc["out"], mode='w') as f:
             import tablib
-            data = tablib.Dataset(itertools.chain.from_iterable(x.split(",") for x in self.misc["columns"]))
+            specs = self._expanded_specs()
+            headers = [spec[0] if len(spec) < 2 or spec[1] == "" else
+                       "{}[{}]".format(spec[0], spec[1]) for spec in specs]
+            data = tablib.Dataset(headers)
             for row in self._table():
                 data.append(row)
             f.write(data.csv)
@@ -1930,10 +1935,21 @@ class CSVReporter(AbstractReporter):
 
     def _table(self) -> t.List[t.List[t.Union[str, int, float]]]:
         table = []
-        specs = _parse_csv_reporter_specs(self.misc["columns"])
+        specs = self._expanded_specs()
         for single in self.stats.singles:
             table.append(self._row(single, specs))
         return table
+
+    def _expanded_specs(self) -> t.List[t.Tuple[str, str, t.Set[str]]]:
+        """ Parse the configured column specs, expanding `all` to every measured property. """
+        props = sorted(set().union(*[set(s.properties) for s in self.stats.singles]) if self.stats.singles else set())
+        specs = []
+        for spec in self.misc["columns"]:
+            if spec.strip() == "all":
+                specs.extend(_parse_csv_reporter_specs(["{}[mean]".format(prop) for prop in props]))
+            else:
+                specs.extend(_parse_csv_reporter_spec(spec))
+        return specs
 
     def _row(self, single: Single, specs: t.List[t.Tuple[str, str, t.List[str]]]) -> t.List[t.Union[str, int, float]]:
         return [self._column(single, spec) for spec in specs]

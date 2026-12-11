@@ -27,3 +27,20 @@ def test_flags_are_kept_when_not_shadowed():
     other = CmdOption("runs", settings_key="run/runs")
     res = dedup_options([flag, other])
     assert [o.option_name for o in res] == ["nice", "runs"]
+
+
+def test_no_duplicate_params_on_any_command():
+    """Issue #153: stacked option decorators must not emit the same option twice."""
+    import click
+    import temci.scripts.cli as cli_module
+
+    def walk(cmd, path):
+        names = [p.name for p in cmd.params]
+        dup = sorted({n for n in names if names.count(n) > 1})
+        assert not dup, "duplicate parameters on {}: {}".format(path, dup)
+        decls = [tuple(p.opts) for p in cmd.params if isinstance(p, click.Option)]
+        assert len(decls) == len(set(decls)), "duplicate option declarations on {}".format(path)
+        for name, sub in getattr(cmd, "commands", {}).items():
+            walk(sub, path + " " + name)
+
+    walk(cli_module.cli, "cli")
