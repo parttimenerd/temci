@@ -832,6 +832,7 @@ class ExecRunDriver(AbstractRunDriver):
                                         env=env, )
                 # preexec_fn=os.setsid)
                 rusage = None
+                out, err = "", ""
                 if not redirect_out:
                     proc.wait(timeout=timeout if timeout > -1 else None)
                     out = "<not redirected>"

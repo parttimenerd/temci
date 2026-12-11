@@ -41,7 +41,8 @@ def test_per_block_max_block_time_stops_long_run_issue_70():
         expect_success=False, timeout=30,
     )
     combined = result.out + result.err
-    assert "Timeout" in combined
+    assert "hit a timeout after 2 seconds" in combined
+    assert "cannot access local variable" not in combined
     assert result.ret_code == 1
     # temci itself must survive the block timeout and record it as an error
     runs = [run for run in result.yaml_contents.get("run_output.yaml", []) if "attributes" in run]
