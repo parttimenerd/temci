@@ -47,3 +47,39 @@ def test_version_is_dynamic_from_version_py():
     from pathlib import Path as P
     # the attribute-based dynamic version must match version.py
     assert temci.scripts.version.version == str(temci.scripts.version.version)
+
+
+def test_sdist_normalization_is_bit_reproducible(tmp_path):
+    """setuptools sdists embed build time and the user's uid; the reproducible_sdist.py
+    helper must remove those while keeping every file byte-identical."""
+    import gzip
+    import io
+    import tarfile
+
+    import reproducible_sdist
+
+    def make_sdist(path, mtime):
+        payload = b"- attributes:\n    description: demo\n"
+        with open(path, "wb") as outer:
+            with gzip.GzipFile(fileobj=outer, mode="wb", mtime=mtime) as g:
+                with tarfile.open(fileobj=g, mode="w") as t:  # PAX format by default
+                    info = tarfile.TarInfo("temci-0.0.1/pyproject.toml")
+                    info.size = len(payload)
+                    info.mtime = mtime
+                    info.uid, info.gid = 12345, 6789
+                    info.uname, info.gname = "someone", "staff"
+                    t.addfile(info, io.BytesIO(payload))
+
+    a_in, b_in = str(tmp_path / "a.tar.gz"), str(tmp_path / "b.tar.gz")
+    a_out, b_out = str(tmp_path / "a-n.tar.gz"), str(tmp_path / "b-n.tar.gz")
+    make_sdist(a_in, 1700000000)
+    make_sdist(b_in, 1800000000)  # same content, built two years later
+    reproducible_sdist.normalize(a_in, a_out)
+    reproducible_sdist.normalize(b_in, b_out)
+    assert open(a_out, "rb").read() == open(b_out, "rb").read()
+    with tarfile.open(a_out) as t:
+        names = t.getnames()
+        assert "temci-0.0.1/pyproject.toml" in names
+        assert t.extractfile("temci-0.0.1/pyproject.toml").read() == \
+            b"- attributes:\n    description: demo\n"
+    assert reproducible_sdist._self_test()
