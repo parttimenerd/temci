@@ -42,7 +42,12 @@ was folded back into 0.8.0 for the fresh release):
   crashing number renderer edges for huge/tiny values)
 * Fixed: the ``anderson`` tester reported every comparison as "equal"
   (percent-vs-fraction scale bug against modern scipy) and crashed on
-  constant samples; it now gives sane verdicts and "cannot tell" placeholders
+  constant samples; it now gives sane verdicts and "cannot tell" placeholders.
+  **Behavior change to be aware of:** Anderson-Darling comparisons always
+  produced "Equal program blocks" before this fix, so re-reporting old
+  ``run_output.yaml`` files with ``--tester anderson`` can yield different
+  (now statistically meaningful) Equal/Uncertain/Unequal verdicts than the
+  reports users previously trusted
 * Fixed: ``--console_baseline_position after``/``both`` compared only the last
   block of a cluster; ``instead`` crashed with an UnboundLocalError
 * Fixed: missing runner tools (perf, rusage helper, GNU time) abort with a
