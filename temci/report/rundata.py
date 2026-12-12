@@ -354,12 +354,19 @@ class RunDataStatsHelper(object):
         typecheck(runs, List(T(RunData)))
         _included = included_blocks or Settings()["report/included_blocks"]
         _all_runs = runs
-        self.runs = filter_runs(runs, _included)  # type: t.List[RunData]
+        self.runs, _unmatched = filter_runs(runs, _included, return_unmatched=True)  # type: t.List[RunData]
         if "all" not in _included and len(self.runs) == 0 and len([r for r in _all_runs if not r.discarded]) > 0:
             # an --included_blocks report filter matching no block must not silently report nothing
             logging.error("None of the benchmark blocks matches the included_blocks filter {}. "
                           "Available blocks: {}".format(
                               list(_included),
+                              ", ".join(sorted({r.description() for r in _all_runs if not r.discarded}))))
+            sys.exit(255)  # ErrorCode.TEMCI_ERROR
+        elif _unmatched and len(self.runs) > 0:
+            # a mixed filter with one typo'd pattern must not silently drop that pattern's blocks
+            logging.error("The following included_blocks patterns match no benchmark block: {}. "
+                          "Available blocks: {}".format(
+                              _unmatched,
                               ", ".join(sorted({r.description() for r in _all_runs if not r.discarded}))))
             sys.exit(255)  # ErrorCode.TEMCI_ERROR
         self.errorneous_runs = errorneous_runs or [r for r in self.runs if r.has_error()]

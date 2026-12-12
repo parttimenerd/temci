@@ -67,7 +67,8 @@ class RunDriverRegistry(AbstractRegistry):
     """.format(yaml="\n        ".join(klass.get_full_block_typescheme().string_representation().split("\n")))
 
 
-def filter_runs(blocks: t.List[t.Union['RunProgramBlock','RunData']], included: t.List[str]) -> t.List['RunProgramBlock']:
+def filter_runs(blocks: t.List[t.Union['RunProgramBlock','RunData']], included: t.List[str],
+                return_unmatched: bool = False) -> t.List['RunProgramBlock']:
     """
     Filter run blocks (all: include all), identified by their description or tag or their number in the file
     (starting at zero) and run datas (only identified by their description and tag). The include query can also
@@ -75,7 +76,8 @@ def filter_runs(blocks: t.List[t.Union['RunProgramBlock','RunData']], included: 
 
     :param blocks: blocks or run datas to filter
     :param included: include query
-    :return: filtered list
+    :param return_unmatched: also return the patterns of the include query that matched no block
+    :return: filtered list (or, with ``return_unmatched``, a tuple of filtered list and unmatched patterns)
     """
     def parts(block) -> t.List[str]:
         arr = []
@@ -84,18 +86,26 @@ def filter_runs(blocks: t.List[t.Union['RunProgramBlock','RunData']], included: 
         if isinstance(block, RunProgramBlock):
             arr.append(str(block.id))
         if "tags" in block.attributes:
-            arr.extend(block.attributes["tags"])
+            tags = block.attributes["tags"]
+            if isinstance(tags, str):  # a single tag written as string, not list: do not iterate chars
+                arr.append(tags)
+            else:
+                arr.extend(tags)
         return arr
+
+    matched_by_pattern = {p: False for p in included}  # type: t.Dict[str, bool]
 
     def match(block):
         if ["all"] == included:
             return True
         for p in parts(block):
             if p in included:
+                matched_by_pattern[p] = True
                 return True
             for i in included:
                 try:
                     if re.fullmatch(i, p):
+                        matched_by_pattern[i] = True
                         return True
                 except re.error:
                     # an invalid regex can still match by exact description;
@@ -106,6 +116,9 @@ def filter_runs(blocks: t.List[t.Union['RunProgramBlock','RunData']], included: 
     for i, x in enumerate(l):
         if isinstance(x, RunProgramBlock):
             x.id = i
+    if return_unmatched:
+        unmatched = [] if ["all"] == included else [p for p, hit in matched_by_pattern.items() if not hit]
+        return l, unmatched
     return l
 
 

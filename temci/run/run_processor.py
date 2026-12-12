@@ -59,7 +59,8 @@ class RunProcessor:
         for (id, run) in enumerate(runs):
             self.run_blocks.append(RunProgramBlock.from_dict(id, copy.deepcopy(run)))
         old_blocks = self.run_blocks
-        self.run_blocks = filter_runs(self.run_blocks, Settings()["run/included_blocks"])
+        self.run_blocks, unmatched = filter_runs(self.run_blocks, Settings()["run/included_blocks"],
+                                                 return_unmatched=True)
         if len(self.run_blocks) == 0 and len(old_blocks) > 0:
             # a --included_blocks filter that selects nothing must not "succeed" with an empty run
             raise BenchmarkingError("None of the {} program blocks matches the included_blocks filter {}. "
@@ -68,6 +69,14 @@ class RunProcessor:
                                         list(Settings()["run/included_blocks"]),
                                         ", ".join(sorted({str(b.attributes.get("description", "<no description>"))
                                                           for b in old_blocks}))))
+        if unmatched:
+            # a mixed filter with one typo'd pattern must not silently benchmark only the other blocks
+            raise BenchmarkingError(
+                "The following included_blocks patterns match no program block: {}. "
+                "Available blocks: {}".format(
+                    unmatched,
+                    ", ".join(sorted({str(b.attributes.get("description", "<no description>"))
+                                      for b in self.run_blocks}))))
         self.runs = [runs[next(i for i, o in enumerate(old_blocks) if o == b)] for b in self.run_blocks]
         self.append = Settings().default(append, "run/append")  # type: bool
         """ Append to the old benchmarks if there are any in the result file? """
@@ -83,14 +92,16 @@ class RunProcessor:
                     with open(Settings()["run/out"], "r") as f:
                         run_data = yaml.safe_load(f)
                 self.stats_helper = RunDataStatsHelper.init_from_dicts(run_data, external=True)
-                for run in runs:
+                for run in self.runs:  # only the filtered blocks, not every block of the input file
                     self.stats_helper.runs.append(RunData(attributes=run["attributes"]))
             except:
                 self.teardown()
                 raise
         else:
-            self.stats_helper = RunDataStatsHelper.init_from_dicts(copy.deepcopy(runs),
-                                                                   included_blocks=Settings()["run/included_blocks"])
+            # pass the filtered blocks themselves: run/included_blocks patterns may be block ids,
+            # which the RunData (report) side of filter_runs cannot resolve
+            self.stats_helper = RunDataStatsHelper.init_from_dicts(copy.deepcopy(self.runs),
+                                                                   included_blocks=["all"])
         #if Settings()["run/remote"]:
         #    self.pool = RemoteRunWorkerPool(Settings()["run/remote"], Settings()["run/remote_port"])
             if os.path.exists(Settings()["run/out"]):
