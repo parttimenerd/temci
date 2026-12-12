@@ -122,14 +122,20 @@ class CPUSet:
         """
         if not self.active:
             return
+        first_error = None  # type: BaseException
         for set in self.own_sets:
             try:
                 self._delete_set(set)
-            except EnvironmentError as ex:
+            except EnvironmentError:
                 pass
                 # logging.error(str(ex))
-            except BaseException:
-                raise
+            except BaseException as ex:
+                # delete the remaining sets before letting this error escape,
+                # otherwise a signal or unexpected error mid-teardown leaves stale cpusets
+                if first_error is None:
+                    first_error = ex
+        if first_error is not None:
+            raise first_error
 
     def _number_of_parallel_sets(self, base_core_number: int, parallel: bool, sub_core_number: int) -> int:
         """

@@ -73,3 +73,97 @@ def test_cpuset_degrades_cleanly_on_macos(monkeypatch, caplog):
     assert not cpu_set.active
     assert cpu_set.parallel_number == 2
     assert any("not supported on macOS" in record.message for record in caplog.records)
+
+
+# --- teardown paths (residual item: cpuset teardown was only smoke-tested) ---
+
+def _fake_cpu_set(monkeypatch, own_sets, delete):
+    cpu_set = CPUSet.__new__(CPUSet)
+    cpu_set.active = True
+    cpu_set.own_sets = own_sets
+    monkeypatch.setattr(cpu_set, "_delete_set", delete)
+    return cpu_set
+
+
+def test_teardown_inactive_does_nothing(monkeypatch):
+    cpu_set = CPUSet.__new__(CPUSet)
+    cpu_set.active = False
+    monkeypatch.setattr(cpu_set, "_delete_set", lambda s: (_ for _ in ()).throw(AssertionError))
+    cpu_set.teardown()  # must not raise
+
+
+def test_teardown_deletes_every_own_set(monkeypatch):
+    deleted = []
+    cpu_set = _fake_cpu_set(monkeypatch, ["temci.set.0", "temci.set.1", "temci.controller", "newroot"],
+                            deleted.append)
+    cpu_set.teardown()
+    assert deleted == ["temci.set.0", "temci.set.1", "temci.controller", "newroot"]
+
+
+def test_teardown_tolerates_never_created_sets(monkeypatch):
+    """Partial set creation (init died midway) is the normal teardown input:
+    deleting a nonexistent set raises EnvironmentError from cset and must be skipped."""
+    deleted = []
+    def delete(name):
+        deleted.append(name)
+        if name.endswith(".2"):
+            raise EnvironmentError("no such set")
+    cpu_set = _fake_cpu_set(monkeypatch, ["temci.set.0", "temci.set.1", "temci.set.2"], delete)
+    cpu_set.teardown()
+    assert deleted == ["temci.set.0", "temci.set.1", "temci.set.2"]
+
+
+def test_teardown_deletes_remaining_sets_before_reraising(monkeypatch):
+    """A non-EnvironmentError (or a Ctrl-C as KeyboardInterrupt, a BaseException) on one
+    set must not leave the other sets stale; the first error is still raised."""
+    deleted = []
+    def delete(name):
+        deleted.append(name)
+        if name == "a":
+            raise KeyboardInterrupt()
+        if name == "b":
+            raise RuntimeError("unexpected")
+    cpu_set = _fake_cpu_set(monkeypatch, ["a", "b", "c"], delete)
+    raised = None
+    try:
+        cpu_set.teardown()
+    except BaseException as ex:
+        raised = ex
+    assert deleted == ["a", "b", "c"]
+    assert isinstance(raised, KeyboardInterrupt)
+
+
+def test_init_failure_forces_teardown(monkeypatch):
+    """If _init_cpuset dies part-way (e.g. signal), the already-planned sets must be torn down."""
+    monkeypatch.setattr(cpuset_module, "has_root_privileges", lambda: True)
+    monkeypatch.setattr(cpuset_module, "on_apple_os", lambda: False)
+    monkeypatch.setattr(CPUSet, "_cpus_of_set", lambda self, name: list(range(8)))
+    deleted = []
+    monkeypatch.setattr(CPUSet, "_delete_set", lambda self, name: deleted.append(name))
+    def broken_init(self):
+        raise KeyboardInterrupt()
+    monkeypatch.setattr(CPUSet, "_init_cpuset", broken_init)
+
+    raised = None
+    try:
+        CPUSet(active=True, parallel=2, base_core_number=1, sub_core_number=1, temci_in_base_set=True)
+    except BaseException as ex:
+        raised = ex
+    assert isinstance(raised, KeyboardInterrupt)
+    assert len(deleted) == 5  # 2 sub sets + controller + new root + old bench set
+
+
+def test_move_process_failure_forces_teardown(monkeypatch):
+    deleted = []
+    cpu_set = _fake_cpu_set(monkeypatch, ["temci.set.0", "temci.controller"], deleted.append)
+    cpu_set.parallel_number = 1
+    monkeypatch.setattr(cpu_set, "_move_process_to_set", lambda name, pid: (_ for _ in ()).throw(
+        EnvironmentError("cpuset busy")))
+
+    raised = None
+    try:
+        cpu_set.move_process_to_set(42, 0)
+    except BaseException as ex:
+        raised = ex
+    assert isinstance(raised, EnvironmentError)  # must still escape after the forced teardown
+    assert deleted == ["temci.set.0", "temci.controller"]
