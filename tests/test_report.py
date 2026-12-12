@@ -1,3 +1,4 @@
+import re
 """
 Tests for reporters
 """
@@ -432,3 +433,104 @@ def test_velcom_error_output_is_bounded_issue_138():
     assert "characters omitted" in message
     assert "tail\nReturn code: 1" in message
     assert "beginning" not in message
+
+
+# --- deterministic baseline position semantics (residual deep test) ---
+
+_RO_POSITIONS = [
+    {"attributes": {"description": "blk-a"}, "data": {"p": [1.0, 1.1, 1.2]}},
+    {"attributes": {"description": "base"}, "data": {"p": [2.0, 2.1, 2.2]}},
+    {"attributes": {"description": "blk-b"}, "data": {"p": [3.0, 3.1, 3.2]}},
+]
+
+_RO_CLUSTERS = [
+    {"attributes": {"description": "X"}, "data": {"p": [1.0, 1.1, 1.2]}},
+    {"attributes": {"description": "X"}, "data": {"p": [1.3, 1.4, 1.5]}},
+    {"attributes": {"description": "base"}, "data": {"p": [2.0, 2.1, 2.2]}},
+    {"attributes": {"description": "Y"}, "data": {"p": [3.0, 3.1, 3.2]}},
+]
+
+
+def _baseline_rows(out):
+    """reduce a console report to its ordered skeleton: sections, block rows, comparison rows"""
+    def name(line):
+        m = re.match(r"^(\S+(?: \[\d+\])?)", line)
+        return m.group(1)
+
+    rows = []
+    for line in out.splitlines():
+        if " with baseline " in line:
+            left, _, right = line.partition(" with baseline ")
+            rows.append("cmp {}->{}".format(name(left), name(right)))
+        elif "single benchmarks)" in line:
+            rows.append("block " + name(line))
+        elif line.startswith("Report for"):
+            rows.append("section " + line[len("Report for "):].strip())
+    return rows
+
+
+def test_baseline_position_each_row_order():
+    r = run_temci("report in.yaml --console_baseline base --console_baseline_position each --console_mode single",
+                  files={"in.yaml": _RO_POSITIONS})
+    assert _baseline_rows(r.out) == [
+        "section all runs",
+        "block blk-a", "cmp blk-a->base",
+        "block base",
+        "block blk-b", "cmp blk-b->base",
+    ]
+
+
+def test_baseline_position_after_row_order():
+    r = run_temci("report in.yaml --console_baseline base --console_baseline_position after --console_mode single",
+                  files={"in.yaml": _RO_POSITIONS})
+    assert _baseline_rows(r.out) == [
+        "section all runs",
+        "block blk-a", "block base", "block blk-b",
+        "cmp blk-a->base", "cmp blk-b->base",
+    ]
+
+
+def test_baseline_position_both_row_order():
+    """"both" is documented as "after each and after cluster": the duplication is intentional
+    (it was the last open question of the overnight report; now pinned)."""
+    r = run_temci("report in.yaml --console_baseline base --console_baseline_position both --console_mode single",
+                  files={"in.yaml": _RO_POSITIONS})
+    assert _baseline_rows(r.out) == [
+        "section all runs",
+        "block blk-a", "cmp blk-a->base",
+        "block base",
+        "block blk-b", "cmp blk-b->base",
+        "cmp blk-a->base", "cmp blk-b->base",
+    ]
+
+
+def test_baseline_position_instead_row_order():
+    r = run_temci("report in.yaml --console_baseline base --console_baseline_position instead --console_mode single",
+                  files={"in.yaml": _RO_POSITIONS})
+    assert _baseline_rows(r.out) == [
+        "section all runs",
+        "cmp blk-a->base", "cmp blk-b->base",
+    ]
+
+
+def test_baseline_position_cluster_per_cluster_sections():
+    """in cluster mode every position applies per cluster section."""
+    base = "report in.yaml --console_baseline base --console_mode cluster"
+    each = run_temci(base + " --console_baseline_position each", files={"in.yaml": _RO_CLUSTERS})
+    assert _baseline_rows(each.out) == [
+        "section X", "block X [0]", "cmp X [0]->base", "block X [1]", "cmp X [1]->base",
+        "section base", "block base",
+        "section Y", "block Y", "cmp Y->base",
+    ]
+    after = run_temci(base + " --console_baseline_position after", files={"in.yaml": _RO_CLUSTERS})
+    assert _baseline_rows(after.out) == [
+        "section X", "block X [0]", "block X [1]", "cmp X [0]->base", "cmp X [1]->base",
+        "section base", "block base",
+        "section Y", "block Y", "cmp Y->base",
+    ]
+    instead = run_temci(base + " --console_baseline_position instead", files={"in.yaml": _RO_CLUSTERS})
+    assert _baseline_rows(instead.out) == [
+        "section X", "cmp X [0]->base", "cmp X [1]->base",
+        "section base",
+        "section Y", "cmp Y->base",
+    ]
