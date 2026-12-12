@@ -388,6 +388,14 @@ class HTMLReporter2(AbstractReporter):
 
     def report(self):
         import humanfriendly as hf
+        # the figure caches are class attributes; without this reset a second report
+        # generated in the same process would re-save figures of the first report into
+        # a possibly deleted output directory
+        self._hist_cache = {}
+        self._hist_async_img_cache = {}
+        self._hist_async_misc_cache = {}
+        self._boxplot_cache = {}
+        self._boxplot_async_cache = {}
         typecheck(self.misc["out"], DirName(), value_name="reporter option out")
         start_time = time.time()
         if os.path.exists(self.misc["out"]):
@@ -546,6 +554,15 @@ class HTMLReporter2(AbstractReporter):
             return NAN_PLACEHOLDER
         return fmt.format(res)
 
+    def _tex_num(self, value, fmt: str = "{:5.4f}") -> str:
+        """
+        Format a number embedded into a LaTeX popover body; nan values become the same
+        placeholder the console reporter uses instead of rendering as "nan" (issue #155).
+        """
+        if value is None or (isinstance(value, float) and math.isnan(value)):
+            return NAN_PLACEHOLDER
+        return fmt.format(value)
+
     def _format_float(self, val: float) -> str:
         return self._format_stat_value(val, self._float_format)
 
@@ -646,10 +663,10 @@ class HTMLReporter2(AbstractReporter):
                     popover.content = """Left mean relative to the right mean:
                     \\begin{{align}}
                         & \\frac{{\\overline{{\\text{{left[{}]}}}}}}{{\\overline{{\\text{{right[{}]}}}}}} \\\\
-                        &= \\frac{{{:5.4f}}}{{{:5.4f}}}
+                        &= \\frac{{{}}}{{{}}}
                     \\end{{align}}
                     <p>The maximum standard deviation of both benchmarks relative to the mean of the right one is <b>{}</b>.</p>
-                    """.format(property, property, pair.first.mean(), pair.second.mean(),
+                    """.format(property, property, self._tex_num(pair.first.mean()), self._tex_num(pair.second.mean()),
                            self._format_stat_value(pair.max_std_dev() / pair.second.mean(),
                                                    self._percent_format))
                     rel_diff = FNumber(pair.first_rel_to_second(), rel_deviation=pair.max_std_dev() / pair.second.mean(), is_percent=True)
@@ -758,11 +775,13 @@ class HTMLReporter2(AbstractReporter):
         ci_popover = _Popover(self, "Confidence interval", """
                         The chance is \\[ 1 - \\alpha = {p} \\] that the mean difference
                         \\begin{{align}} &\\text{{{first}}} - \\text{{{second}}} \\\\ =& {diff} \\end{{align}}
-                        lies in the interval \\(({ci[0]:5.5f}, {ci[1]:5.5f})\\) (assuming the data is normal
+                        lies in the interval \\(({lo}, {hi})\\) (assuming the data is normal
                         distributed to a certain degree).
                         """.format(p=1-self.misc["alpha"], first=str(obj.first.parent),
                                    second=str(obj.second.parent), prop=obj.property,
-                                   diff=obj.mean_diff(), ci=obj.mean_diff_ci(self.misc["alpha"])))
+                                   diff=self._tex_num(obj.mean_diff(), "{:}"),
+                                   lo=self._tex_num(obj.mean_diff_ci(self.misc["alpha"])[0], "{:5.5f}"),
+                                   hi=self._tex_num(obj.mean_diff_ci(self.misc["alpha"])[1], "{:5.5f}")))
         tested_per_prop = [
             {
                 "title": "Difference of means",
@@ -780,11 +799,11 @@ class HTMLReporter2(AbstractReporter):
                 "popover": _Popover(self, "Explanation", """The mean difference relative to the left mean
                 \\begin{align}
                     & \\frac{ \\overline{\\text{%s}} - \\overline{\\text{%s}}}{ \\overline{\\text{%s}} } \\\\
-                    &= \\frac{ %f }{ %f}
+                    &= \\frac{ %s }{ %s}
                 \\end{align}
                 gives a number that helps to talk about the practical significance of the mean difference.
                 """ % (obj.first.parent.description(), obj.second.parent.description(), str(obj.first.parent),
-                       float(obj.mean_diff()), float(obj.first.mean())))
+                       self._tex_num(float(obj.mean_diff()), "{:f}"), self._tex_num(float(obj.first.mean()), "{:f}")))
             }, {
                 "title": "... per max std dev",
                 "func": lambda x: fnumber(x.mean_diff_per_dev(), #rel_deviation=x.max_rel_std_dev(),
@@ -802,7 +821,7 @@ class HTMLReporter2(AbstractReporter):
                         = &  \\frac{{{md}}}{{{std}}}  \\end{{align}}
                     {context}
                 """.format(first=obj.first.parent.description(), second=obj.second.parent.description(),
-                           md=obj.mean_diff(), std=obj.max_std_dev(),
+                           md=self._tex_num(obj.mean_diff(), "{:}"), std=self._tex_num(obj.max_std_dev(), "{:}"),
                            context=""  if self._hide_stat_warnings else """It's important because, as <a href='http://www.cse.unsw.edu.au/~cs9242/15/lectures/05-perfx4.pdf'>
                     Gernot Heiser</a> points out:
                     <ul>
@@ -1328,10 +1347,15 @@ class HTMLReporter2(AbstractReporter):
 
     def _process_boxplot_cache_entry(self, entry: t.Dict[str, str]):
         height = self.misc["boxplot_height"] * len(entry["obj"].singles) + 2
-        entry["obj"].boxplot(fig_width=entry["fig_width"],
-                             fig_height=height, zoom_in=entry["zoom_in"])
-        entry["obj"].store_figure(entry["filename"], fig_width=entry["fig_width"], img=entry["img"], tex=entry["tex"],
-                              pdf=entry["pdf"], tex_standalone=entry["tex_sa"], fig_height=height, zoom_in=entry["zoom_in"])
+        try:
+            entry["obj"].boxplot(fig_width=entry["fig_width"],
+                                 fig_height=height, zoom_in=entry["zoom_in"])
+            entry["obj"].store_figure(entry["filename"], fig_width=entry["fig_width"], img=entry["img"], tex=entry["tex"],
+                                  pdf=entry["pdf"], tex_standalone=entry["tex_sa"], fig_height=height, zoom_in=entry["zoom_in"])
+        except (ValueError, RuntimeError) as err:
+            # one unplotable figure (e.g. inf-laden data) must not kill the whole report
+            logging.error("Skipping box plot {}: {}.".format(entry["obj"], err))
+            return
         logging.debug("Plotted {}, fig_width={}cm, img={}, tex={}, pdf={}"
                      .format(entry["obj"], entry["fig_width"],
                      entry["img"], entry["tex"], entry["pdf"]))
@@ -1381,12 +1405,17 @@ class HTMLReporter2(AbstractReporter):
 
 
     def _process_hist_cache_entry(self, entry: t.Dict[str, str]):
-        entry["obj"].histogram(zoom_in=entry["zoom_in"], fig_width=entry["fig_width"])
-        entry["obj"].store_figure(entry["filename"], fig_width=entry["fig_width"], img=entry["img"], tex=entry["tex"],
-                              pdf=entry["pdf"], tex_standalone=entry["tex_sa"])
-        logging.debug("Plotted {}, zoom_in={}, fig_width={}cm, img={}, tex={}, pdf={}"
-                     .format(entry["obj"], entry["zoom_in"], entry["fig_width"],
-                     entry["img"], entry["tex"], entry["pdf"]))
+        try:
+            entry["obj"].histogram(zoom_in=entry["zoom_in"], fig_width=entry["fig_width"])
+            entry["obj"].store_figure(entry["filename"], fig_width=entry["fig_width"], img=entry["img"],
+                                      tex=entry["tex"], pdf=entry["pdf"], tex_standalone=entry["tex_sa"])
+        except (ValueError, RuntimeError) as err:
+            # one unpicklable figure (e.g. inf-laden data) must not kill the whole report
+            logging.error("Skipping histogram {}: {}.".format(entry["obj"], err))
+        else:
+            logging.debug("Plotted {}, zoom_in={}, fig_width={}cm, img={}, tex={}, pdf={}"
+                         .format(entry["obj"], entry["zoom_in"], entry["fig_width"],
+                         entry["img"], entry["tex"], entry["pdf"]))
 
     def _popover_for_tester(self, tester: Tester):
         return _Popover(self, tester.name.capitalize(), """

@@ -530,7 +530,11 @@ class BaseStatObject:
         Adapted from seaborns source code (adapted originally from http://stats.stackexchange.com/questions/798/).
         """
         def freedman_diaconis(array: np.array):
-            array = [a for a in array if not math.isnan(a)]
+            # non-finite values (nan and ±inf) must not enter the bin arithmetic:
+            # inf - inf == nan made int(np.ceil(...)) raise "cannot convert float NaN to integer"
+            array = [a for a in array if math.isfinite(a)]
+            if len(array) <= 1:
+                return 1
             iqr = np.subtract(*np.percentile(array, [75, 25]))
             h = 2 * iqr / (len(array) ** (1 / 3))
             # fall back to sqrt(a) bins if iqr is 0

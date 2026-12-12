@@ -1,9 +1,10 @@
-import re
 """
 Tests for reporters
 """
 import json
+import re
 
+from temci.utils.number import NAN_PLACEHOLDER
 from tests.utils import run_temci, run_temci_proc
 
 
@@ -534,3 +535,39 @@ def test_baseline_position_cluster_per_cluster_sections():
         "section base",
         "section Y", "cmp Y->base",
     ]
+
+
+def _html2_output(args="report --reporter html2 in.yaml", ro=None):
+    r = run_temci(args, files={"in.yaml": ro}, expect_success=False)
+    assert r.ret_code == 0, repr(r)
+    html = "".join(content for name, content in r.file_contents.items() if name.endswith("report.html"))
+    assert html, "html2 produced no report.html"
+    return html
+
+
+def test_html2_survives_inf_values():
+    """Blocks with ±inf values used to abort html2 generation with
+    'cannot convert float NaN to integer' in the histogram bin computation."""
+    ro = [
+        {"attributes": {"description": "zero-base"}, "data": {"p": [0.0, 0.0, 0.0]}},
+        {"attributes": {"description": "const-five"}, "data": {"p": [5.0, 5.0, 5.0]}},
+        {"attributes": {"description": "has-inf"}, "data": {"p": [1.0, float("inf"), 3.0]}},
+    ]
+    html = _html2_output(ro=ro)
+    # no bare nan anywhere (popovers included); the placeholder from the console path is used instead
+    assert re.search(r"(?<![A-Za-z_])nan(?![A-Za-z_])", html) is None
+    assert NAN_PLACEHOLDER in html
+    # ±inf ratios stay rendered as inf%, consistent with the console reporter
+
+
+def test_html2_zero_baseline_placeholder():
+    """A zero baseline against a constant property yields nan/inf ratios; the metric
+    tables and popovers must show the placeholder, not 'nan'/'nan%'."""
+    ro = [
+        {"attributes": {"description": "zero"}, "data": {"p": [0.0, 0.0, 0.0]}},
+        {"attributes": {"description": "const"}, "data": {"p": [5.0, 5.0, 5.0]}},
+    ]
+    html = _html2_output(ro=ro)
+    assert "nan%" not in html
+    assert re.search(r"(?<![A-Za-z_])nan(?![A-Za-z_])", html) is None
+    assert NAN_PLACEHOLDER in html
