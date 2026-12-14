@@ -84,14 +84,18 @@ class FNumber:
         self.number = number  # type: Number
         assert not (rel_deviation is not None and abs_deviation is not None)
         self.deviation = None  # type: t.Optional[Number]
-        """ Relative deviation """
+        """
+        Absolute deviation in the unit of ``number``.
+        A relative deviation is converted to an absolute one right here; every
+        later stage (``__str__`` -> ``format_number`` -> ``format_number_sn`` ->
+        ``_format_number``) keeps the absolute convention, so that the SI prefix
+        scaling in ``format_number_sn`` divides the deviation by the same factor
+        as the number itself.
+        """
         if abs_deviation is not None:
-            if number != 0:
-                self.deviation = abs(abs_deviation / number)
-            else:
-                self.deviation = 0
+            self.deviation = abs(abs_deviation)
         elif rel_deviation is not None:
-            self.deviation = abs(rel_deviation)
+            self.deviation = abs(rel_deviation) * abs(number)
         self.is_percent = is_percent if is_percent is not None else self.settings["percentages"]
         self.scientific_notation = scientific_notation if scientific_notation is not None \
                                                        else self.settings["scientific_notation"]

@@ -81,3 +81,31 @@ def test_fnumber_bool_int_float():
     assert bool(FNumber(1)) is True
     assert int(FNumber(1.7)) == 1
     assert float(FNumber(1.7)) == 1.7
+
+
+def test_fnumber_deviation_convention_is_absolute_end_to_end():
+    """
+    Regression test for the relative/absolute deviation mix-up: FNumber.__init__
+    converted an abs_deviation into a relative one, then handed it to
+    format_number(..., is_deviation_absolute=True), and format_number_sn scaled
+    it by the SI prefix factor again. Consequences were a wrongly suppressed
+    parenthesized region for k-prefixed values (the README's
+    `temci format 123456 1234` printed "123.4560k") and an inflated deviation
+    for m-prefixed values. The deviation is now absolute in the unit of the
+    number throughout, so it scales exactly like the number itself.
+    """
+    # 123456 ± 1234 → 2σ ≈ 2.5 on the k-scaled value → the ones digit is insignificant
+    assert fnumber(123456, abs_deviation=1234) == "12(3).(456)k"
+    # a relative deviation describes the same number → the same output
+    assert fnumber(123456, rel_deviation=1234/123456) == fnumber(123456, abs_deviation=1234)
+    # millisecond scale: 67 ± 7.8 → 2σ ≈ 15.6 → even the tens digit is insignificant
+    # (the old code divided the already relative dev by 1e-3, inflating it to 116.4)
+    assert fnumber(0.067, abs_deviation=0.0078) == "(67).(000)m"
+    # scaling number and deviation by the same SI step must not change the digit pattern
+    assert fnumber(0.012345, abs_deviation=0.000123) == "12.(345)m"
+    assert fnumber(12345000, abs_deviation=123400) == "12.(345)M"
+    # percentages scale the absolute deviation together with the number
+    assert FNumber(-0.25, rel_deviation=0.04, is_percent=True).format() == \
+        FNumber(-0.25, abs_deviation=0.01, is_percent=True).format() == "-2(5).(000)%"
+    # a nonzero deviation against the value 0 stays printable (and honestly insignificant)
+    assert fnumber(0, abs_deviation=5) == "(0).(000)"
