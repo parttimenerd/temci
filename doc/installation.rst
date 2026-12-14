@@ -60,6 +60,7 @@ The Linux packages can be installed by calling the ``install_packages.sh`` scrip
 After installing these packages, temci can be installed by calling:
 
 .. code:: sh
+
         # From GitHub
         pip3 install git+https://github.com/parttimenerd/temci.git
 
