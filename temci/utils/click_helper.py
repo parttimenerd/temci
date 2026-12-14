@@ -21,7 +21,7 @@ from temci.utils.util import sphinx_doc
 
 def type_scheme_option(option_name: str, type_scheme: Type, is_flag: bool = False,
                        callback = t.Callable[[click.Context, str, t.Any], t.Any], short: str = None, with_default: bool = True,
-                       default = None, validate_settings: bool = False) -> t.Callable[[t.Callable], t.Callable]:
+                       default = None, validate_settings: bool = False, is_eager: bool = False) -> t.Callable[[t.Callable], t.Callable]:
     """
     Is essentially a wrapper around click.option that works with type schemes.
 
@@ -33,6 +33,9 @@ def type_scheme_option(option_name: str, type_scheme: Type, is_flag: bool = Fals
     :param with_default: set a default value for the option if possible?
     :param default: default value (if with_default is true), default: default value of the type scheme
     :param validate_settings: call Settings().validate() in the callback
+    :param is_eager: process this option before all non-eager options (click parameter
+                     processing order), used for the settings-file options so that
+                     loading a settings file cannot clobber the other CLI options
     """
     if isinstance(type_scheme, Obsolete):
         return lambda x: x
@@ -96,6 +99,8 @@ def type_scheme_option(option_name: str, type_scheme: Type, is_flag: bool = Fals
             "callback": None,
             "multiple": multiple
         }
+        if is_eager:
+            option_args["is_eager"] = True
         if has_default:
             option_args["default"] = default_value
             option_args["show_default"] = True
@@ -177,6 +182,12 @@ class CmdOption:
         """ Name of this option """
         self.settings_key = settings_key  # type: t.Optional[str]
         """ Settings key of this option """
+        # loading a settings file resets Settings().prefs (Settings.load_file), so the
+        # settings-file options must be processed before all other options; otherwise
+        # CLI flags that click processed earlier (i.e. given before --settings on the
+        # command line) get clobbered by the mid-parse reset.
+        self.is_eager = settings_key in ("settings", "config")  # type: bool
+        """ Should this option be processed before all non-eager options? """
         self.short = short  # type: t.Optional[str]
         """ Short version of the option (ignored if is_flag=True) """
         self.completion_hints = completion_hints  # type: t.Optional[t.Dict[str, t.Any]]
@@ -479,7 +490,8 @@ def cmd_option(option: t.Union[CmdOption, CmdOptionList], name_prefix: str = Non
                                   callback=option.callback,
                                   with_default=option.has_default,
                                   default=option.default,
-                                  validate_settings=validate
+                                  validate_settings=validate,
+                                  is_eager=option.is_eager
                                   )
     def func(f: t.Callable):
         name = f.__name__
