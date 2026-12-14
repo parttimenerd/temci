@@ -1,3 +1,4 @@
+import pytest
 import sys
 """Regression tests for the command line option layer."""
 import temci.run.run_driver_plugin  # noqa: F401 - registers exec plugins
@@ -85,3 +86,35 @@ def test_double_dash_keeps_argv_split(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["temci", "format", "--", "-5000", "400"])
     cli_module.cli_with_verb_arg_handling()
     assert seen == [["temci", "format", "-5000", "400"]]
+
+
+def test_double_dash_preserves_quoted_entries(monkeypatch):
+    """
+    Quoting edge, truthfully: each already-quoted argv entry after `--` stays a
+    separate entry — `temci short exec -- "echo a b" "echo c"` benchmarks TWO
+    commands (verified live: report shows blocks "echo a b" and "echo c"),
+    whereas the old join glued them into the single command "echo a b echo c".
+    """
+    from temci.scripts import cli as cli_module
+    seen = []
+    monkeypatch.setattr(cli_module, "cli", lambda: seen.append(list(sys.argv)))
+    monkeypatch.setattr(sys, "argv", ["temci", "short", "exec", "--", "echo a b", "echo c"])
+    cli_module.cli_with_verb_arg_handling()
+    assert seen == [["temci", "short", "exec", "echo a b", "echo c"]]
+
+
+@pytest.mark.parametrize("args,expected", [
+    # (a) the canonical failing case: 123456 ± 1234 → 2σ ≈ 2.5·10³ leaves the ones
+    # digit within noise → 12(3).(456)k (pre-fix: "123.4560k", no parentheses at all)
+    ("123456 1234", "12(3).(456)k"),
+    # (b) the m-prefix inflation side: 67ms ± 7.8ms → 2σ ≈ 15.6ms also covers the
+    # tens digit, so the honest default mode o rendering is (67) — the pre-fix
+    # "6(7)" came from dividing the already relative dev by 1e-3 (116.4 instead of 7.8)
+    ("0.067 0.0078", "(67).(000)m"),
+    # (c) across the k boundary: 999 ± 10 → 2σ = 20 covers the tens digit
+    ("999 10", "9(99).(000)"),
+])
+def test_format_parentheses_across_si_prefixes(args, expected):
+    """temci format must place the significant-digit parentheses by the true ±2σ band."""
+    from tests.utils import run_temci
+    assert run_temci("format " + args).out.strip() == expected

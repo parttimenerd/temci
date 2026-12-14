@@ -669,7 +669,10 @@ class HTMLReporter2(AbstractReporter):
                     """.format(property, property, self._tex_num(pair.first.mean()), self._tex_num(pair.second.mean()),
                            self._format_stat_value(pair.max_std_dev() / pair.second.mean(),
                                                    self._percent_format))
-                    rel_diff = FNumber(pair.first_rel_to_second(), rel_deviation=pair.max_std_dev() / pair.second.mean(), is_percent=True)
+                    # max_std_dev()/second.mean() is the std in *ratio units*, i.e. an ABSOLUTE
+                    # deviation of the displayed ratio (this rendering matched the pre-fix
+                    # behavior, where the rel_deviation parameter was silently treated as absolute)
+                    rel_diff = FNumber(pair.first_rel_to_second(), abs_deviation=pair.max_std_dev() / pair.second.mean(), is_percent=True)
                 cell = _Cell(self, content=str(rel_diff), popover=popover, color_class_obj=pair, show_click_on_info=True)
                 cell.modal_id = self._short_summary_modal(pair)
                 table[i, j] = cell
