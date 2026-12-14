@@ -1016,7 +1016,11 @@ def cli_with_verb_arg_handling():
     """
     if "--" in sys.argv:
         split_index = sys.argv.index("--")
-        sys.argv = sys.argv[:split_index] + [" ".join(sys.argv[split_index + 1:])]
+        # keep the trailing arguments as separate argv entries: joining them
+        # into one string turned e.g. `temci format -- -5000 400` into a single
+        # (non-numeric) positional value. Click treats `--` as the
+        # end-of-options marker itself, so removing it is sufficient.
+        sys.argv = sys.argv[:split_index] + sys.argv[split_index + 1:]
     cli()
 
 

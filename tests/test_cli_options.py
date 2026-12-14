@@ -1,3 +1,4 @@
+import sys
 """Regression tests for the command line option layer."""
 import temci.run.run_driver_plugin  # noqa: F401 - registers exec plugins
 from temci.utils.click_helper import CmdOption, dedup_options
@@ -50,4 +51,37 @@ def test_format_accepts_negative_numbers():
     """`temci format -5 2` must render a negative value instead of claiming an unknown option."""
     from tests.utils import run_temci
     res = run_temci("format -5 2")
-    assert res.out.strip().startswith("-5")
+    # -(5).(000): the absolute deviation convention fix additionally made the
+    # ones digit insignificance honest here (5 ± 2σ·2 = 5 ± 4 crosses the digit)
+    assert res.out.strip().startswith("-(")
+
+
+def test_double_dash_passes_separate_arguments(monkeypatch, capsys):
+    """
+    Regression test for the `--` passthrough: cli_with_verb_arg_handling joined
+    everything after `--` into ONE string, so `temci format -- -5000 400` handed
+    click the single (non-numeric) argument "-5000 400" and failed with exit 255.
+    The remaining argv entries must be passed through separately, making the
+    `--` form equivalent to the plain one.
+    """
+    from temci.scripts import cli as cli_module
+    def run(argv):
+        monkeypatch.setattr(sys, "argv", argv)
+        try:
+            cli_module.cli_with_verb_arg_handling()
+        except SystemExit as ex:  # click's standalone_mode exits with 0 on success
+            assert not ex.code
+        return capsys.readouterr().out.strip()
+    with_dash = run(["temci", "format", "--", "-5000", "400"])
+    plain = run(["temci", "format", "-5000", "400"])
+    assert with_dash == plain == "-5.(000)k"
+
+
+def test_double_dash_keeps_argv_split(monkeypatch):
+    """The argv rewrite must not glue the trailing arguments together."""
+    from temci.scripts import cli as cli_module
+    seen = []
+    monkeypatch.setattr(cli_module, "cli", lambda: seen.append(list(sys.argv)))
+    monkeypatch.setattr(sys, "argv", ["temci", "format", "--", "-5000", "400"])
+    cli_module.cli_with_verb_arg_handling()
+    assert seen == [["temci", "format", "-5000", "400"]]
