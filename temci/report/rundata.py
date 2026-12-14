@@ -125,7 +125,7 @@ class RunData(object):
 
     def __init__(self, data: t.Dict[str, t.List[Number]] = None, attributes: t.Dict[str, str] = None,
                  recorded_error: RecordedError = None,
-                 external: bool = False):
+                 external: bool = False, id: int = None):
         """
         Initializes a new run data object.
         
@@ -133,11 +133,20 @@ class RunData(object):
         :param attributes: dictionary of optional attributes that describe its program block
         :param recorded_error: either program error or internal error
         :param external: does the data come from a prior benchmarking?
+        :param id: the number of this block in the run output file (starting at zero); the numeric
+        --included_blocks filters of the report match against it
         """
         typecheck(data, E(None) | Dict(unknown_keys=True))
         typecheck(attributes, Exact(None) | Dict(key_type=Str(), unknown_keys=True))
         self.external = external  # type: bool
         """ Does the data come from a prior benchmarking? """
+        self.id = id  # type: t.Optional[int]
+        """
+        Position of this block among the program blocks of the run output it was read from, or None
+        if it was constructed without one (then filters fall back to the current list position).
+        Not serialized into the yaml — run output files store blocks in exactly this order, so the
+        position (and hence the id) is re-derivable from the file.
+        """
         self.properties = [] # type: t.List[str]
         """ List of measured properties. They might not all be measured the same number of times. """
         self.data = {} # type: t.Dict[str, t.List[Number]]
@@ -163,9 +172,11 @@ class RunData(object):
         """
         def alt(new, old):
             return new if new is not None else old
-        return RunData(data=alt(data, self.data), attributes=alt(attributes, self.attributes),
-                       recorded_error=alt(recorded_error, self.recorded_error),
-                       external=alt(external, self.external))
+        res = RunData(data=alt(data, self.data), attributes=alt(attributes, self.attributes),
+                      recorded_error=alt(recorded_error, self.recorded_error),
+                      external=alt(external, self.external))
+        res.id = self.id  # the block id (position in the run output) survives clone-based filtering
+        return res
 
     def add_data_block(self, data_block: t.Dict[str, t.List[Number]]):
         """
@@ -537,7 +548,7 @@ class RunDataStatsHelper(object):
                 elif "internal_error" in run:
                     error = RecordedInternalError(run["internal_error"]["message"])
                 run_datas.append(RunData(run["data"], run["attributes"] if "attributes" in run else {}, recorded_error=error,
-                                         external=external))
+                                         external=external, id=len(run_datas)))
         return RunDataStatsHelper(run_datas, external_count=len(run_datas) if external else 0,
                                   property_descriptions=prop_descrs, included_blocks=included_blocks,
                                   env_info=env_info)

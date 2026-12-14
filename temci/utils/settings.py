@@ -75,6 +75,8 @@ class Settings(metaclass=Singleton):
             "included_blocks": ListOrTuple(Str()) // Default(["all"])
                                // Description("List of included run blocks (all: include all), "
                                               "identified by their description or tag attribute, "
+                                              "or their index in the stored program-block order of the report input "
+                                              "files (starting with 0), "
                                               "can be regular expressions"),
         }, unknown_keys=True),
         "run": Dict({

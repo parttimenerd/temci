@@ -112,12 +112,50 @@ def test_report_filter_by_tag_and_unmatched(caplog):
     assert "match no benchmark block" in (r.out + r.err + caplog.text)
 
 
-def test_report_filter_by_id_is_unsupported_loud(caplog):
-    """Run datas have no block ids; an id pattern must fail loudly, not report everything/nothing."""
+def test_report_filter_by_positional_id():
+    """
+    Numeric --included_blocks tokens now resolve on the report side too: a RunData's
+    id is its index in the stored program-block order of the report input (the ids of
+    the RunProgramBlocks that produced the yaml were 0..n-1 in exactly that order).
+    This replaces the old "ids are unsupported for reports" behavior (which existed
+    because RunData carried no ids at all; b6cb0a1 fixed only the auto-report path).
+    """
+    r = run_temci("report ro.yaml --included_blocks 0 --included_blocks 2", files={"ro.yaml": RO})
+    assert r.ret_code == 0, repr(r)
+    assert "alpha" in r.out and "dtheta" in r.out
+    assert "beta (gamma)" not in r.out
+    r = run_temci("report ro.yaml --included_blocks 1", files={"ro.yaml": RO})
+    assert "beta (gamma)" in r.out and "alpha" not in r.out and "dtheta" not in r.out
+
+
+def test_report_filter_by_positional_id_survives_internal_refiltering():
+    """
+    The ids must refer to the original file order even after RunDataStatsHelper
+    internally clones/filters the run list again (numeric patterns must not
+    "renumber" against the already reduced list).
+    """
+    r = run_temci("report ro.yaml --included_blocks 0 --included_blocks 2 "
+                  "--console_baseline alpha", files={"ro.yaml": RO})
+    assert r.ret_code == 0, repr(r)
+    assert "alpha" in r.out and "dtheta" in r.out and "beta (gamma)" not in r.out
+
+
+def test_report_filter_id_out_of_range_fails_loudly(caplog):
+    """An id beyond the stored program blocks must still fail loudly."""
     with caplog.at_level(logging.ERROR):
-        r = run_temci("report ro.yaml --included_blocks 0", files={"ro.yaml": RO}, expect_success=False)
+        r = run_temci("report ro.yaml --included_blocks 7", files={"ro.yaml": RO}, expect_success=False)
     assert r.ret_code == 255, repr(r)
     assert "None of the benchmark blocks matches" in (r.out + r.err + caplog.text)
+
+
+def test_report_filter_by_id_on_executed_run_output():
+    """Same via a real exec: report the produced run_output.yaml by block index."""
+    r = run_temci(EXEC + " --out out.yaml", files={"in.yaml": IN})
+    out_yaml = r.yaml_contents["out.yaml"]
+    r = run_temci("report out.yaml --included_blocks 0 --included_blocks 2",
+                  files={"out.yaml": out_yaml})
+    assert r.ret_code == 0, repr(r)
+    assert "alpha" in r.out and "dtheta" in r.out and "beta (gamma)" not in r.out
 
 
 def test_report_string_tags_not_iterated_charwise(caplog):

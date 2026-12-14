@@ -71,7 +71,8 @@ def filter_runs(blocks: t.List[t.Union['RunProgramBlock','RunData']], included: 
                 return_unmatched: bool = False) -> t.List['RunProgramBlock']:
     """
     Filter run blocks (all: include all), identified by their description or tag or their number in the file
-    (starting at zero) and run datas (only identified by their description and tag). The include query can also
+    (starting at zero) and run datas (identified by their description, tag, or their index in the
+    stored program-block order — ids are positional in run output yamls, see below). The include query can also
     consist of regular expressions
 
     :param blocks: blocks or run datas to filter
@@ -79,12 +80,20 @@ def filter_runs(blocks: t.List[t.Union['RunProgramBlock','RunData']], included: 
     :param return_unmatched: also return the patterns of the include query that matched no block
     :return: filtered list (or, with ``return_unmatched``, a tuple of filtered list and unmatched patterns)
     """
-    def parts(block) -> t.List[str]:
+    def parts(block, index: int) -> t.List[str]:
         arr = []
         if "description" in block.attributes:
             arr.append(block.attributes["description"])
         if isinstance(block, RunProgramBlock):
             arr.append(str(block.id))
+        elif getattr(block, "id", None) is not None:
+            # RunData read from a run output file: the id is the block's position among the
+            # program blocks of that file (run program blocks are numbered 0..n-1 after any
+            # run-side filtering, and the yaml stores them in exactly that order)
+            arr.append(str(block.id))
+        else:
+            # run datas constructed without an id fall back to their current list position
+            arr.append(str(index))
         if "tags" in block.attributes:
             tags = block.attributes["tags"]
             if isinstance(tags, str):  # a single tag written as string, not list: do not iterate chars
@@ -95,10 +104,10 @@ def filter_runs(blocks: t.List[t.Union['RunProgramBlock','RunData']], included: 
 
     matched_by_pattern = {p: False for p in included}  # type: t.Dict[str, bool]
 
-    def match(block):
+    def match(block, index: int):
         if ["all"] == included:
             return True
-        for p in parts(block):
+        for p in parts(block, index):
             if p in included:
                 matched_by_pattern[p] = True
                 return True
@@ -112,7 +121,7 @@ def filter_runs(blocks: t.List[t.Union['RunProgramBlock','RunData']], included: 
                     # never let a re.error traceback escape a filter call
                     continue
         return False
-    l = [block for block in blocks if match(block)]
+    l = [block for (i, block) in enumerate(blocks) if match(block, i)]
     for i, x in enumerate(l):
         if isinstance(x, RunProgramBlock):
             x.id = i
