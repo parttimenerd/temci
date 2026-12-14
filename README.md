@@ -111,8 +111,29 @@ $ temci run example.yaml
 | `__ov-time` | Measurement wrapper overhead (recorded in `run_output.yaml`, hidden in reports by default) |
 
 * **SI prefixes and significant-digit parentheses**: `m` = milli (`10^-3`), `k` = kilo (`10^3`), `M` = mega (`10^6`). Digits inside parentheses lie within the order of magnitude of `2 * std_dev` (`12.9(40)` means `12.9` is stable across runs while the hundredths digit fluctuates; `temci format 123456 1234` formats raw numbers the same way).
-* **Statistical testers and explicit uncertainty band**: temci tests every pair of blocks with Student's/Welch's `t`-test by default (`--tester t`), or Kolmogorov-Smirnov (`--tester ks`) / Anderson-Darling (`--tester anderson`), against `--uncertainty_range 0.05 0.15`. Pairs with `p < 0.05` land in **`Unequal program blocks`**, `p > 0.15` in **`Equal program blocks`**, and `0.05 <= p <= 0.15` in **`Uncertain program blocks`** (an explicit "no conclusion yet — run more samples" verdict).
+* **Statistical testers and explicit uncertainty band**: temci tests every pair of blocks with Student's/Welch's `t`-test by default (`--tester t`), or Kolmogorov-Smirnov (`--tester ks`) / Anderson-Darling (`--tester anderson`), against `--uncertainty_range 0.05 0.15`. Pairs with `p < 0.05` land in **`Unequal program blocks`**, `p > 0.15` in **`Equal program blocks`**, and `0.05 <= p <= 0.15` in **`Uncertain program blocks`** (an explicit "no conclusion yet — run more samples" verdict). Pairs whose test is undefined (e.g. zero-variance data) are uncertain too, and print `–` for the confidence instead of a `nan%`.
 * **`speed up`**: for a pair `A ⟷ B`, computed as `(mean(A) - mean(B)) / mean(A)`. A positive value (`+22.54%`) means `B` is faster/smaller than `A`; a negative value (`-32.84%`) means `B` is slower/larger than `A` (a regression when `A` is your baseline).
+
+The `Uncertain` verdict and the `–` placeholder, live — this dataset is fully deterministic: both blocks emit the same parsed constant, so the comparison has zero variance and no test can conclude anything:
+
+```yaml
+# uncertain.yaml
+- attributes:
+    description: hash v1
+  run_config: {run_cmd: "printf 'collisions: 7\\n'", parse_output: true, min_runs: 3, max_runs: 3}
+- attributes:
+    description: hash v2
+  run_config: {run_cmd: "printf 'collisions: 7\\n'", parse_output: true, min_runs: 3, max_runs: 3}
+```
+
+```sh
+$ temci run uncertain.yaml --discarded_runs 0 --no-shuffle
+$ temci report --properties collisions
+... # [trimmed: Report for single runs]
+Uncertain program blocks
+	 hash v1  ⟷   hash v2
+		 collisions confidence =     –, speed up =      0.00%
+```
 
 ## A real benchmark: adaptive SEM stopping, timeouts, and custom metrics
 
