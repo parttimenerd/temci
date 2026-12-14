@@ -66,6 +66,25 @@ was folded back into 0.8.0 for the fresh release):
 * Config-type errors exit with 255 (temci failed), reserving exit 1 for
   benchmarked program failures as documented
 
+* Fixed: ``temci format --`` arguments were glued into a single argv entry, so
+  ``temci format -- -5000 400`` failed; the trailing arguments are passed
+  through separately now (and ``--settings``/``--config`` are processed before
+  all other options, so a settings file no longer clobbers CLI flags given
+  earlier on the command line)
+* Fixed: ``--included_blocks`` numeric ids now work for ``temci report`` too:
+  a run data block's id is its index among the program blocks of the stored
+  run output yaml (ids are positional there), previously only descriptions
+  and tags matched when reporting from a file
+* Fixed: the significant-digit parentheses of ``FNumber``/``fnumber`` had
+  mixed-up deviation units — an absolute deviation was converted to a
+  relative one and then scaled a second time by the SI prefix factor, wrongly
+  suppressing parentheses for ``k``-prefixed values (``temci format 123456
+  1234`` printed ``123.4560k``) and inflating the deviation for ``m``-prefixed
+  ones. **Behavior change to be aware of:** the deviation is kept absolute in
+  the unit of the number end to end now, so previously under-marked (or
+  over-marked) digits in existing ``run_output.yaml`` re-reports can shift —
+  e.g. ``temci format 123456 1234`` correctly prints ``12(3).(456)k``
+
 0.8.5
 -----
 - add `disable_turbo_boost` plugin, supporting amd and intel cpus
