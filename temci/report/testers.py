@@ -42,14 +42,12 @@ class Tester(object, metaclass=util.Singleton):
         """
         Creates a new instance.
         :param misc_settings: Additional settings
-        :param uncertainty_range: (start, end) probability tuple that gives range in which the tester doesn't give
-             a definitive result on the nullhypothesis check
+        :param uncertainty_range: (start, end) probability tuple that gives range in
+            which the tester doesn't give a definitive result on the null hypothesis check
         """
         self.uncertainty_range = uncertainty_range
-        """
-        (start, end) probability tuple that gives range in which the tester doesn't give
-             a definitive result on the nullhypothesis check
-        """
+        """(start, end) probability tuple that gives range in which the
+        tester doesn't give a definitive result on the null hypothesis check"""
         assert isinstance(uncertainty_range, Tuple(Float(), Float()))
         self.misc_settings = misc_settings
         """ Additional settings """
