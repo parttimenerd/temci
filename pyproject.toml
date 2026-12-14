@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,8 @@ description = "Advanced benchmarking tool"
 authors = [{name = "Johannes Bechberger", email = "me@mostlynerdless.de"}]
 readme = {file = "README.md", content-type = "text/markdown"}
 requires-python = ">=3.12"
-license = {text = "GPLv3"}
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 dynamic = ["version"]
 classifiers = [
     "Programming Language :: Python :: 3.12",
@@ -17,7 +18,6 @@ classifiers = [
     "Operating System :: POSIX :: Linux",
     "Operating System :: MacOS :: MacOS X",
     "Topic :: System :: Benchmark",
-    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
     "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: Developers",

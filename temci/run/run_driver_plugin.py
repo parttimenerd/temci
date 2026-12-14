@@ -445,8 +445,8 @@ class CPUGovernor(AbstractRunDriverPlugin):
     def _set_scaling_governor(self, cpu: int, governor: str):
         assert cpu <= len(self._cpu_paths)
         if governor not in self._av_governors:
-            raise ValueError("No such governor {} for cpu {}, expected one of these: ".
-                             format(cpu, governor, ", ".join(self._av_governors)))
+            raise ValueError("No such governor {} for cpu {}, expected one of these: {}".
+                             format(governor, cpu, ", ".join(self._av_governors)))
         cpu_file = self._cpu_paths[cpu] + "scaling_governor"
         if list(open(cpu_file, "r"))[0].strip() != governor:
             try:

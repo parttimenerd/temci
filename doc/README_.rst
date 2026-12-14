@@ -356,8 +356,7 @@ Requires *Python >= 3.12*.
     pip install "temci @ git+https://github.com/parttimenerd/temci"
 
 
-[!NOTE]
-PyPI still serves the pre-revival ``0.8.5``. Until it is yanked in the PyPI admin UI, ``pip install temci`` resolves to that old build (semver-wise ``0.8.5 > 0.8.0``), so install the revived release from git as shown above — or grab the wheel from the `GitHub release <https://github.com/parttimenerd/temci/releases>`__ and ``pip install temci==0.8.0`` once it is uploaded to PyPI. The git/wheel build carries Python 3.12+ support, ``temci run`` / ``temci init example``, per-block ``max_block_time``, ``target_standard_error``, and parallel runner fixes.
+Once 0.9.0 is on PyPI, a plain ``pip install temci`` / ``uv tool install temci`` works as well (0.9.0 supersedes the pre-revival 0.8.x releases).
 
 Platform support
 ^^^^^^^^^^^^^^^^

@@ -1,10 +1,12 @@
 Changelog
 =========
 
-0.8.0 (revival, 2026-12-11)
+0.9.0 (revival, 2026-12-14)
 ---------------------------
-Maintenance/revival release (a same-day 0.8.6 git bump for the second round
-was folded back into 0.8.0 for the fresh release):
+Maintenance/revival release. Released as 0.9.0 because PyPI already carries
+0.8.1–0.8.5 (pre-revival) and the Python floor changed; the briefly pushed
+``0.8.0`` git tag of this work is superseded and unrelated to the historical
+0.8.0 release below:
 
 * Python floor raised to 3.12; CI matrix (Linux + macOS) runs 3.12 and the
   latest stable Python; parallel benchmarking fixed on both platforms
@@ -84,6 +86,18 @@ was folded back into 0.8.0 for the fresh release):
   the unit of the number end to end now, so previously under-marked (or
   over-marked) digits in existing ``run_output.yaml`` re-reports can shift —
   e.g. ``temci format 123456 1234`` correctly prints ``12(3).(456)k``
+* Fixed: the output ``validator`` (``expected_output``,
+  ``expected_output_contains``, ``unexpected_output_contains`` and the
+  ``err`` variants) crashed with ``TypeError`` on any failed check, and
+  ``expected_output`` was inverted (it failed on matching output); failed
+  checks now report a proper program error listing all problems
+* Fixed: git branch handling (``get_valid_branches`` included ``*``,
+  ``set_branch`` accepted branch-name substrings), a garbled cpu governor
+  error message, and a missing space between html2 popover attributes
+* Releases are published from a tag push by a GitHub workflow using PyPI
+  Trusted Publishing (with attestations); SPDX ``license`` metadata
+* Repo hygiene: the compiled ``rusage`` helper binary and a stray
+  ``run_output.yaml`` are no longer tracked
 
 0.8.5
 -----

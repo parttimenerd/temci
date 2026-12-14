@@ -77,7 +77,7 @@ class VCSDriver:
         :return: current branch name
         :raises: VCSError if something goes terribly wrong
         """
-        raise None
+        raise NotImplementedError()
 
     def get_valid_branches(self) -> t.Optional[t.List[str]]:
         """
@@ -339,21 +339,15 @@ class GitDriver(VCSDriver):
 
     def set_branch(self, new_branch: str):
         typecheck_locals(new_branch=Str())
-        if new_branch is self.get_branch():
+        if new_branch == self.get_branch():
             return
-        out = self._exec_command("git branch --list".format(new_branch), cacheable=True)
-        if new_branch not in out:
+        if new_branch not in (self.get_valid_branches() or []):
             raise VCSError("No such branch {}".format(new_branch))
         self.branch = new_branch
 
     def get_valid_branches(self) -> t.Optional[t.List[str]]:
-        res = self._exec_command("git branch --list", cacheable=True).split(" ")
-        branches = []
-        for line in res:
-            line = line.split("\n")[0].strip()
-            if line != "":
-                branches.append(line)
-        return branches
+        res = self._exec_command("git branch --list --format='%(refname:short)'", cacheable=True)
+        return [line.strip() for line in res.splitlines() if line.strip()]
 
     def has_uncommitted(self) -> bool:
         return self._exec_err_code("git diff --cached --quiet", cacheable=True) == 1

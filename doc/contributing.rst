@@ -39,3 +39,20 @@ The tests are using the pytest framework and can be executed by simply calling
     ./test.sh
 
 It recommended to install the package ``pytest-clarity`` to improve the error output.
+
+Releasing
+---------
+
+Releases are published by the ``publish to PyPI`` GitHub workflow
+(``.github/workflows/publish.yml``) via PyPI Trusted Publishing, no API token needed:
+
+1. Bump ``version`` in ``temci/scripts/version.py`` and add a changelog entry.
+2. Commit, then tag and push (the tag must equal the version):
+
+.. code:: sh
+
+    git tag -a 0.9.0 -m "temci 0.9.0"
+    git push origin master 0.9.0
+
+The workflow checks the tag against ``version.py``, builds the wheel and a bit-reproducible sdist,
+uploads them to PyPI (with attestations) and creates a GitHub release with the same files.

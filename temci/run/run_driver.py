@@ -544,24 +544,25 @@ class ExecValidator:
 
     def _match(self, error_messages: _Err, cmd: str, name: str, checked_str: str, checker: List(Str()) | Str(),
                expect_match: bool, contains: bool = False):
-        if not isinstance(checker, List()):
+        if checker is None:  # no expected (error) output configured
+            return
+        if isinstance(checker, str):
             checker = [checker]
         if contains:
             bools = [check in checked_str for check in checker]
             if expect_match and not all(bools):
-                raise error_messages.append("{} doesn't contain the string {!r}, it's: {}"
-                                            .format(name, checker[bools.index(False)], checked_str))
+                error_messages.append("{} doesn't contain the string {!r}, it's: {}"
+                                      .format(name, checker[bools.index(False)], checked_str))
             if not expect_match and any(bools):
-                raise error_messages.append("{} contains the string {!r}, it's: {}"
-                                            .format(name, checker[bools.index(True)], checked_str))
+                error_messages.append("{} contains the string {!r}, it's: {}"
+                                      .format(name, checker[bools.index(True)], checked_str))
         else:
-            matches = checked_str == checker[0]
-            if expect_match and matches:
-                raise error_messages.append("{} isn't the string {!r}, it's: {}"
-                                            .format(name, checker[0], checked_str))
-            if not expect_match and not matches:
-                raise error_messages.append("{} isn't the string {!r}, it's: {}"
-                                            .format(name, checker[0], checked_str))
+            matches = checked_str == checker[0].strip()
+            if expect_match and not matches:
+                error_messages.append("{} isn't the string {!r}, it's: {}"
+                                      .format(name, checker[0], checked_str))
+            if not expect_match and matches:
+                error_messages.append("{} is the string {!r}".format(name, checker[0]))
 
     def _match_return_code(self, error_messages: _Err, cmd: str, err: str, exptected_codes: t.Union[t.List[int], int],
                            return_code: int):
@@ -569,7 +570,7 @@ class ExecValidator:
             exptected_codes = [exptected_codes]
         if return_code not in exptected_codes:
             error_messages.append("Unexpected return code {}, expected {}"
-                                   .format(str(return_code), join_strs(list(map(str, exptected_codes)), "or"), err))
+                                  .format(str(return_code), join_strs(list(map(str, exptected_codes)), "or")))
 
 
 def get_av_rusage_properties() -> t.Dict[str, str]:

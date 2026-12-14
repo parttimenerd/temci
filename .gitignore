@@ -2,3 +2,18 @@
 /result
 *.egg-info
 .idea
+__pycache__/
+.pytest_cache/
+/build/
+/dist/
+/doc/_build/
+# build outputs of `temci setup`
+temci/scripts/rusage/rusage
+temci/scripts/cpu_cache/**/*.ko
+temci/scripts/cpu_cache/**/*.o
+temci/scripts/cpu_cache/**/*.mod*
+temci/scripts/cpu_cache/**/.*.cmd
+temci/scripts/cpu_cache/**/Module.symvers
+temci/scripts/cpu_cache/**/modules.order
+# default benchmark output when running temci in the repo root
+/run_output.yaml

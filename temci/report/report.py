@@ -1585,7 +1585,7 @@ class _Popover:
             self.divs[content] = id
         id = self.divs[content]
         focus = 'tabindex="0" role="button"' if "focus" in self.trigger or "click" in self.trigger else ""
-        return '{focus} data-trigger="{trigger}" data-toggle="popover" data-html="true"' \
+        return '{focus} data-trigger="{trigger}" data-toggle="popover" data-html="true" ' \
                 'data-placement="auto" data-title="{title}" data-container="body" ' \
                 'data-content-id="{id}"'\
                 .format(content=content, trigger=self.trigger, title=self.title, focus=focus, id=id)
