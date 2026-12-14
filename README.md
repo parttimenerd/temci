@@ -18,26 +18,26 @@ $ temci short exec \
 $ temci report --properties "etime|utime|max_res_set"
 Report for single runs
 sha256               (   10 single benchmarks)
-	 etime       mean =     6(7).(000)m, deviation =   11.65709%
-	 max_res_set mean =       95.32480k, deviation =    0.09781%
+	 etime       mean =       60.00000m, deviation =    0.00000%
+	 max_res_set mean =       95.(194)k, deviation =    0.07855%
 	 utime       mean =       40.00000m, deviation =    0.00000%
 
 sha512               (   10 single benchmarks)
-	 etime       mean =     8(9).(000)m, deviation =    9.33329%
-	 max_res_set mean =       95.36480k, deviation =    0.08974%
+	 etime       mean =       80.00000m, deviation =    0.00000%
+	 max_res_set mean =       95.1(70)k, deviation =    0.04477%
 	 utime       mean =       60.00000m, deviation =    0.00000%
 
 Equal program blocks
 	 sha256  ⟷   sha512
-		 max_res_set confidence =   36%, speed up =     -0.04%
+		 max_res_set confidence =   41%, speed up =      0.03%
 
 Unequal program blocks
 	 sha256  ⟷   sha512
-		 etime       confidence =  100%, speed up =    -32.84%
+		 etime       confidence =  100%, speed up =    -33.33%
 		 utime       confidence =  100%, speed up =    -50.00%
 ```
 
-Memory footprint (`max_res_set`) is statistically indistinguishable (`Equal`), while wall time (`etime`) and user CPU time (`utime`) regressed by `32.84%` and `50.00%` at `100%` confidence (`Unequal`). Notice **`6(7).(000)m`**: temci automatically wraps digits within the `±2σ` noise floor in parentheses (`67 ms` mean, where the `(7)` digit already fluctuates across runs).
+Memory footprint (`max_res_set`) is statistically indistinguishable (`Equal`), while wall time (`etime`) and user CPU time (`utime`) regressed by `33.33%` and `50.00%` at `100%` confidence (`Unequal`). Notice **`95.(194)k`**: temci automatically wraps digits within the `±2σ` noise floor in parentheses (a `95194 kB` RSS mean of which only the whole kilobyte digits stayed stable across the `10` runs).
 
 To see every property as a ratio against a chosen baseline (plus the geometric mean across properties), pass `--console_baseline`:
 
@@ -45,10 +45,10 @@ To see every property as a ratio against a chosen baseline (plus the geometric m
 $ temci report --properties "etime|utime|max_res_set" --console_baseline "sha256"
 ... # [trimmed: Report for single runs]
 sha512               (   10) with baseline sha256               (   10)
-	 etime       mean =      131.14754%, confidence =  100%, dev =    0.00000%,    4.91803%
-	 max_res_set mean =       99.(961)%, confidence =   46%, dev =    0.10357%,    0.11397%
+	 etime       mean =      133.33333%, confidence =  100%, dev =    0.00000%,    0.00000%
+	 max_res_set mean =       99.9(75)%, confidence =   41%, dev =    0.04477%,    0.07855%
 	 utime       mean =      150.00000%, confidence =  100%, dev =    0.00000%,    0.00000%
-geometric mean of relative mean =        125.284%, std dev =        118.390%
+geometric mean of relative mean =        125.982%, std dev =        118.580%
 ... # [trimmed: Equal / Unequal program blocks]
 ```
 
@@ -110,9 +110,9 @@ $ temci run example.yaml
 | `avg_mem_usage` / `avg_res_set` | Average total and resident memory usage (kilobytes) |
 | `__ov-time` | Measurement wrapper overhead (recorded in `run_output.yaml`, hidden in reports by default) |
 
-* **SI prefixes and significant-digit parentheses**: `m` = milli (`10^-3`), `k` = kilo (`10^3`), `M` = mega (`10^6`). Digits inside parentheses lie within the order of magnitude of `2 * std_dev` (`12.9(40)` means `12.9` is stable across runs while the hundredths digit fluctuates; `temci format 123456 1234` formats raw numbers the same way).
+* **SI prefixes and significant-digit parentheses**: `m` = milli (`10^-3`), `k` = kilo (`10^3`), `M` = mega (`10^6`). Digits inside parentheses lie within the order of magnitude of `2 * std_dev`: `temci format 12.94 0.03` prints `12.9(40)` (`12.9` is stable across runs while the hundredths digit fluctuates), and `temci format 123456 1234` formats raw numbers the same way — `12(3).(456)k`, because with a `±1234` deviation the ones digit of `123456` is already noise.
 * **Statistical testers and explicit uncertainty band**: temci tests every pair of blocks with Student's/Welch's `t`-test by default (`--tester t`), or Kolmogorov-Smirnov (`--tester ks`) / Anderson-Darling (`--tester anderson`), against `--uncertainty_range 0.05 0.15`. Pairs with `p < 0.05` land in **`Unequal program blocks`**, `p > 0.15` in **`Equal program blocks`**, and `0.05 <= p <= 0.15` in **`Uncertain program blocks`** (an explicit "no conclusion yet — run more samples" verdict). Pairs whose test is undefined (e.g. zero-variance data) are uncertain too, and print `–` for the confidence instead of a `nan%`.
-* **`speed up`**: for a pair `A ⟷ B`, computed as `(mean(A) - mean(B)) / mean(A)`. A positive value (`+22.54%`) means `B` is faster/smaller than `A`; a negative value (`-32.84%`) means `B` is slower/larger than `A` (a regression when `A` is your baseline).
+* **`speed up`**: for a pair `A ⟷ B`, computed as `(mean(A) - mean(B)) / mean(A)`. A positive value (`+22.54%`) means `B` is faster/smaller than `A`; a negative value (`-33.33%`) means `B` is slower/larger than `A` (a regression when `A` is your baseline).
 
 The `Uncertain` verdict and the `–` placeholder, live — this dataset is fully deterministic: both blocks emit the same parsed constant, so the comparison has zero variance and no test can conclude anything:
 
