@@ -41,6 +41,7 @@ class Tester(object, metaclass=util.Singleton):
     def __init__(self, misc_settings: dict, uncertainty_range: t.Tuple[float, float]):
         """
         Creates a new instance.
+
         :param misc_settings: Additional settings
         :param uncertainty_range: (start, end) probability tuple that gives range in
             which the tester doesn't give a definitive result on the null hypothesis check
